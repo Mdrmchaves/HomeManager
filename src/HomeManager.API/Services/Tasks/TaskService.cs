@@ -409,7 +409,9 @@ public class TaskService : ITaskService
             if (request.Title != null) task.Title = request.Title;
             if (request.Description != null) task.Description = request.Description;
             if (request.AssigneeId != null) task.AssigneeId = request.AssigneeId;
-            if (request.DueDate != null)
+            if (request.ClearDueDate == true)
+                task.DueDate = null;
+            else if (request.DueDate != null)
                 task.DueDate = DateOnly.FromDateTime(request.DueDate.Value).ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc);
             task.UpdatedAt = DateTime.UtcNow;
 

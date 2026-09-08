@@ -234,7 +234,11 @@ export class TransactionsTabComponent implements OnChanges {
     if (account) list = list.filter(tx => tx.accountId === account || tx.toAccountId === account);
     if (category) list = list.filter(tx => tx.category === category);
     if (q) list = list.filter(tx => tx.description.toLowerCase().includes(q));
-    return list;
+    return [...list].sort((a, b) => {
+      const dateDiff = b.date.localeCompare(a.date);
+      if (dateDiff !== 0) return dateDiff;
+      return b.createdAt.localeCompare(a.createdAt);
+    });
   });
 
   readonly categories = CATEGORIES;

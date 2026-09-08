@@ -276,7 +276,6 @@ export class AccountsTabComponent implements OnChanges {
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['householdId'] || changes['month']) {
       this.error.set('');
-      this.financeState.refreshIfDirty();
     }
   }
 

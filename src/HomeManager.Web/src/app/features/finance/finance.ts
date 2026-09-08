@@ -46,6 +46,14 @@ export class FinanceComponent {
       const month = this.activeMonth();
       if (id) this.financeState.init(id, month);
     });
+
+    // Pick up any pending accounts/planning reload flagged by a transaction
+    // mutation in another tab — independent of whether tab content is
+    // torn down and recreated or just hidden.
+    effect(() => {
+      this.activeTab();
+      void this.financeState.syncIfDirty();
+    });
   }
 
   private currentMonth(): string {

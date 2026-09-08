@@ -541,11 +541,10 @@ export class PlanningTabComponent implements OnChanges {
     this.showPayModal.set(false);
     this.payingItem.set(null);
     if (result) {
+      this.financeState.addTransaction(result);
       // paidThisMonth changed server-side — must reload (can't compute client-side)
       void this.financeState.reloadPlanningItems();
       void this.financeState.reloadAccounts();
-      this.financeState.addTransaction(result);
-      this.financeState.markAccountsDirty();
     }
   }
 

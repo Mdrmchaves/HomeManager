@@ -281,7 +281,6 @@ export class TransactionsTabComponent implements OnChanges {
     } else {
       this.financeState.addTransaction(result);
     }
-    this.financeState.markAccountsDirty();
   }
 
   deleteTransaction(id: string): void {
@@ -297,11 +296,8 @@ export class TransactionsTabComponent implements OnChanges {
     this.financeState.removeTransaction(id);
     try {
       await firstValueFrom(this.financeService.deleteTransaction(id));
-      this.financeState.markAccountsDirty();
     } catch {
       this.error.set('Erro ao apagar transação. Tenta novamente.');
-      // Revert: trigger store reload
-      this.financeState.markAccountsDirty();
     } finally {
       this.deletingId.set(null);
     }

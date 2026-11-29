@@ -95,7 +95,7 @@ public class PantryService : IPantryService
 
         if (!await _context.LocationInHouseholdAsync(request.LocationId, request.HouseholdId)
             || !await _context.CategoryInHouseholdAsync(request.CategoryId, request.HouseholdId))
-            return ApiResponse<PantryItemResponse>.ErrorResponse(HouseholdScope.NotFound);
+            return ApiResponse<PantryItemResponse>.ErrorResponse(ApiErrorCode.NotFound, HouseholdScope.NotFound);
 
         var item = new PantryItem
         {
@@ -154,7 +154,7 @@ public class PantryService : IPantryService
 
         if (!await _context.LocationInHouseholdAsync(request.LocationId, item.HouseholdId)
             || !await _context.CategoryInHouseholdAsync(request.CategoryId, item.HouseholdId))
-            return ApiResponse<PantryItemResponse>.ErrorResponse(HouseholdScope.NotFound);
+            return ApiResponse<PantryItemResponse>.ErrorResponse(ApiErrorCode.NotFound, HouseholdScope.NotFound);
 
         item.Name = request.Name ?? item.Name;
         item.Quantity = request.Quantity ?? item.Quantity;

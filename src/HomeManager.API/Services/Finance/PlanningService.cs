@@ -29,7 +29,7 @@ public class PlanningService : IPlanningService
         try
         {
             if (!await HasAccessAsync(householdId, userId))
-                return ApiResponse<List<PlanningItemResponse>>.ErrorResponse("Access denied");
+                return ApiResponse<List<PlanningItemResponse>>.ErrorResponse(ApiErrorCode.Forbidden, "Access denied");
 
             var items = await m_context.FinancePlanningItems
                 .Where(p => p.HouseholdId == householdId && p.IsActive)
@@ -69,7 +69,7 @@ public class PlanningService : IPlanningService
         try
         {
             if (!await HasAccessAsync(request.HouseholdId, userId))
-                return ApiResponse<PlanningItemResponse>.ErrorResponse("Access denied");
+                return ApiResponse<PlanningItemResponse>.ErrorResponse(ApiErrorCode.Forbidden, "Access denied");
 
             var item = new FinancePlanningItem
             {
@@ -126,10 +126,10 @@ public class PlanningService : IPlanningService
         {
             var item = await m_context.FinancePlanningItems.FindAsync(id);
             if (item is null)
-                return ApiResponse<PlanningItemResponse>.ErrorResponse("Item not found");
+                return ApiResponse<PlanningItemResponse>.ErrorResponse(ApiErrorCode.NotFound, "Item not found");
 
             if (!await HasAccessAsync(item.HouseholdId, userId))
-                return ApiResponse<PlanningItemResponse>.ErrorResponse("Access denied");
+                return ApiResponse<PlanningItemResponse>.ErrorResponse(ApiErrorCode.Forbidden, "Access denied");
 
             string previousType = item.Type;
 
@@ -214,10 +214,10 @@ public class PlanningService : IPlanningService
         {
             var item = await m_context.FinancePlanningItems.FindAsync(id);
             if (item is null)
-                return ApiResponse<bool>.ErrorResponse("Item not found");
+                return ApiResponse<bool>.ErrorResponse(ApiErrorCode.NotFound, "Item not found");
 
             if (!await HasAccessAsync(item.HouseholdId, userId))
-                return ApiResponse<bool>.ErrorResponse("Access denied");
+                return ApiResponse<bool>.ErrorResponse(ApiErrorCode.Forbidden, "Access denied");
 
             if (item.TaskRecurrenceId.HasValue)
             {

@@ -46,7 +46,7 @@ public class TaskService : ITaskService
                 hu.HouseholdId == householdId && hu.UserId == userId
             );
             if (!hasAccess)
-                return ApiResponse<List<TaskResponse>>.ErrorResponse("Forbidden");
+                return ApiResponse<List<TaskResponse>>.ErrorResponse(ApiErrorCode.Forbidden, "Forbidden");
 
             var today = TodayInHouseholdTz();
             var dayStart = date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
@@ -229,7 +229,7 @@ public class TaskService : ITaskService
             if (task == null)
             {
                 m_logger.LogWarning("Task {TaskId} not found for user {UserId}", id, userId);
-                return ApiResponse<TaskResponse>.ErrorResponse("Not found");
+                return ApiResponse<TaskResponse>.ErrorResponse(ApiErrorCode.NotFound, "Not found");
             }
 
             return ApiResponse<TaskResponse>.SuccessResponse(MapToResponse(task));
@@ -261,11 +261,11 @@ public class TaskService : ITaskService
                     "Access denied: user {UserId} attempted to create task in household {HouseholdId}",
                     userId, request.HouseholdId
                 );
-                return ApiResponse<TaskResponse>.ErrorResponse("Forbidden");
+                return ApiResponse<TaskResponse>.ErrorResponse(ApiErrorCode.Forbidden, "Forbidden");
             }
 
             if (!await m_context.IsMemberOrNullAsync(request.AssigneeId, request.HouseholdId))
-                return ApiResponse<TaskResponse>.ErrorResponse(HouseholdScope.NotFound);
+                return ApiResponse<TaskResponse>.ErrorResponse(ApiErrorCode.NotFound, HouseholdScope.NotFound);
 
             TaskEntity task;
 
@@ -407,11 +407,11 @@ public class TaskService : ITaskService
             if (task == null)
             {
                 m_logger.LogWarning("Task {TaskId} not found for user {UserId}", id, userId);
-                return ApiResponse<TaskResponse>.ErrorResponse("Not found");
+                return ApiResponse<TaskResponse>.ErrorResponse(ApiErrorCode.NotFound, "Not found");
             }
 
             if (!await m_context.IsMemberOrNullAsync(request.AssigneeId, task.HouseholdId))
-                return ApiResponse<TaskResponse>.ErrorResponse(HouseholdScope.NotFound);
+                return ApiResponse<TaskResponse>.ErrorResponse(ApiErrorCode.NotFound, HouseholdScope.NotFound);
 
             if (request.Title != null) task.Title = request.Title;
             if (request.Description != null) task.Description = request.Description;
@@ -450,7 +450,7 @@ public class TaskService : ITaskService
             if (task == null)
             {
                 m_logger.LogWarning("Task {TaskId} not found for user {UserId}", id, userId);
-                return ApiResponse<bool>.ErrorResponse("Not found");
+                return ApiResponse<bool>.ErrorResponse(ApiErrorCode.NotFound, "Not found");
             }
 
             m_context.Tasks.Remove(task);
@@ -483,7 +483,7 @@ public class TaskService : ITaskService
             if (task == null)
             {
                 m_logger.LogWarning("Task {TaskId} not found for user {UserId}", id, userId);
-                return ApiResponse<TaskResponse>.ErrorResponse("Not found");
+                return ApiResponse<TaskResponse>.ErrorResponse(ApiErrorCode.NotFound, "Not found");
             }
 
             task.Status = "completed";
@@ -522,7 +522,7 @@ public class TaskService : ITaskService
             if (task == null)
             {
                 m_logger.LogWarning("Task {TaskId} not found for user {UserId}", id, userId);
-                return ApiResponse<TaskResponse>.ErrorResponse("Not found");
+                return ApiResponse<TaskResponse>.ErrorResponse(ApiErrorCode.NotFound, "Not found");
             }
 
             task.Status = "active";
@@ -561,11 +561,11 @@ public class TaskService : ITaskService
             if (recurrence == null)
             {
                 m_logger.LogWarning("Recurrence {RecurrenceId} not found for user {UserId}", recurrenceId, userId);
-                return ApiResponse<TaskRecurrenceResponse>.ErrorResponse("Not found");
+                return ApiResponse<TaskRecurrenceResponse>.ErrorResponse(ApiErrorCode.NotFound, "Not found");
             }
 
             if (!await m_context.IsMemberOrNullAsync(request.AssigneeId, recurrence.HouseholdId))
-                return ApiResponse<TaskRecurrenceResponse>.ErrorResponse(HouseholdScope.NotFound);
+                return ApiResponse<TaskRecurrenceResponse>.ErrorResponse(ApiErrorCode.NotFound, HouseholdScope.NotFound);
 
             if (request.AssigneeId != null) recurrence.AssigneeId = request.AssigneeId;
             if (request.IsActive.HasValue) recurrence.IsActive = request.IsActive.Value;
@@ -598,7 +598,7 @@ public class TaskService : ITaskService
             if (recurrence == null)
             {
                 m_logger.LogWarning("Recurrence {RecurrenceId} not found for user {UserId}", recurrenceId, userId);
-                return ApiResponse<bool>.ErrorResponse("Not found");
+                return ApiResponse<bool>.ErrorResponse(ApiErrorCode.NotFound, "Not found");
             }
 
             recurrence.IsActive = false;

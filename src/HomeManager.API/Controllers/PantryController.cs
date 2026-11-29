@@ -64,7 +64,7 @@ public class PantryController : ApiControllerBase
         var response = await _pantryService.CreateItemAsync(request, GetUserId());
 
         if (!response.Success)
-            return response.Message == HouseholdScope.NotFound ? NotFound(response) : BadRequest(response);
+            return FromError(response);
 
         return CreatedAtAction(nameof(GetItem), new { id = response.Data!.Id }, response);
     }

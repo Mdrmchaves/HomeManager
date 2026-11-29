@@ -62,7 +62,7 @@ public class InventoryController : ApiControllerBase
 
         if (!result.Success)
         {
-            if (result.Message == "Access denied")
+            if (result.ErrorCode == ApiErrorCode.Forbidden)
                 return Forbid();
             return StatusCode(500, result);
         }
@@ -80,7 +80,7 @@ public class InventoryController : ApiControllerBase
 
         if (!result.Success)
         {
-            if (result.Message == "Access denied")
+            if (result.ErrorCode == ApiErrorCode.Forbidden)
                 return Forbid();
             return StatusCode(500, result);
         }
@@ -136,11 +136,7 @@ public class InventoryController : ApiControllerBase
 
         if (!result.Success)
         {
-            if (result.Message == "Access denied")
-                return Forbid();
-            if (result.Message == HouseholdScope.NotFound)
-                return NotFound(result);
-            return BadRequest(result);
+            return FromError(result);
         }
 
         return CreatedAtAction(nameof(GetItem), new { id = result.Data!.Id }, result);

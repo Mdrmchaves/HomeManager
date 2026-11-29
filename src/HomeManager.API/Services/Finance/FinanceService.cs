@@ -173,7 +173,7 @@ public class FinanceService : IFinanceService
         try
         {
             if (!await HasAccessAsync(householdId, userId))
-                return ApiResponse<List<AccountResponse>>.ErrorResponse("Access denied");
+                return ApiResponse<List<AccountResponse>>.ErrorResponse(ApiErrorCode.Forbidden, "Access denied");
 
             var query = m_context.FinanceAccounts.Where(a => a.HouseholdId == householdId);
             if (!includeInactive) query = query.Where(a => a.IsActive);
@@ -217,7 +217,7 @@ public class FinanceService : IFinanceService
         try
         {
             if (!await HasAccessAsync(request.HouseholdId, userId))
-                return ApiResponse<AccountResponse>.ErrorResponse("Access denied");
+                return ApiResponse<AccountResponse>.ErrorResponse(ApiErrorCode.Forbidden, "Access denied");
 
             var account = new FinanceAccount
             {
@@ -266,10 +266,10 @@ public class FinanceService : IFinanceService
         {
             var account = await m_context.FinanceAccounts.FindAsync(id);
             if (account is null)
-                return ApiResponse<AccountResponse>.ErrorResponse("Account not found");
+                return ApiResponse<AccountResponse>.ErrorResponse(ApiErrorCode.NotFound, "Account not found");
 
             if (!await HasAccessAsync(account.HouseholdId, userId))
-                return ApiResponse<AccountResponse>.ErrorResponse("Access denied");
+                return ApiResponse<AccountResponse>.ErrorResponse(ApiErrorCode.Forbidden, "Access denied");
 
             bool wasCC = account.Type == "cc";
             bool nameChanged = request.Name is not null && request.Name != account.Name;
@@ -342,10 +342,10 @@ public class FinanceService : IFinanceService
         {
             var account = await m_context.FinanceAccounts.FindAsync(id);
             if (account is null)
-                return ApiResponse<bool>.ErrorResponse("Account not found");
+                return ApiResponse<bool>.ErrorResponse(ApiErrorCode.NotFound, "Account not found");
 
             if (!await HasAccessAsync(account.HouseholdId, userId))
-                return ApiResponse<bool>.ErrorResponse("Access denied");
+                return ApiResponse<bool>.ErrorResponse(ApiErrorCode.Forbidden, "Access denied");
 
             if (account.TaskRecurrenceId.HasValue)
             {
@@ -373,10 +373,10 @@ public class FinanceService : IFinanceService
         {
             var account = await m_context.FinanceAccounts.FindAsync(accountId);
             if (account is null)
-                return ApiResponse<AccountResponse>.ErrorResponse("Account not found");
+                return ApiResponse<AccountResponse>.ErrorResponse(ApiErrorCode.NotFound, "Account not found");
 
             if (!await HasAccessAsync(account.HouseholdId, userId))
-                return ApiResponse<AccountResponse>.ErrorResponse("Access denied");
+                return ApiResponse<AccountResponse>.ErrorResponse(ApiErrorCode.Forbidden, "Access denied");
 
             var income = await m_context.FinanceTransactions
                 .Where(tx => tx.AccountId == accountId && tx.Type == "income")
@@ -417,7 +417,7 @@ public class FinanceService : IFinanceService
         try
         {
             if (!await HasAccessAsync(householdId, userId))
-                return ApiResponse<PagedResponse<TransactionResponse>>.ErrorResponse("Access denied");
+                return ApiResponse<PagedResponse<TransactionResponse>>.ErrorResponse(ApiErrorCode.Forbidden, "Access denied");
 
             var query = m_context.FinanceTransactions
                 .Include(tx => tx.Account)
@@ -472,10 +472,10 @@ public class FinanceService : IFinanceService
                 .FirstOrDefaultAsync(t => t.Id == id);
 
             if (tx is null)
-                return ApiResponse<TransactionResponse>.ErrorResponse("Transaction not found");
+                return ApiResponse<TransactionResponse>.ErrorResponse(ApiErrorCode.NotFound, "Transaction not found");
 
             if (!await HasAccessAsync(tx.HouseholdId, userId))
-                return ApiResponse<TransactionResponse>.ErrorResponse("Access denied");
+                return ApiResponse<TransactionResponse>.ErrorResponse(ApiErrorCode.Forbidden, "Access denied");
 
             return ApiResponse<TransactionResponse>.SuccessResponse(TransactionResponse.FromEntity(tx));
         }
@@ -491,14 +491,14 @@ public class FinanceService : IFinanceService
         try
         {
             if (!await HasAccessAsync(request.HouseholdId, userId))
-                return ApiResponse<TransactionResponse>.ErrorResponse("Access denied");
+                return ApiResponse<TransactionResponse>.ErrorResponse(ApiErrorCode.Forbidden, "Access denied");
 
             FinanceAccount? account = null;
             if (request.AccountId.HasValue)
             {
                 account = await m_context.FinanceAccounts.FindAsync(request.AccountId.Value);
                 if (account is null || account.HouseholdId != request.HouseholdId)
-                    return ApiResponse<TransactionResponse>.ErrorResponse("Account not found");
+                    return ApiResponse<TransactionResponse>.ErrorResponse(ApiErrorCode.NotFound, "Account not found");
             }
 
             FinanceAccount? toAccount = null;
@@ -506,7 +506,7 @@ public class FinanceService : IFinanceService
             {
                 toAccount = await m_context.FinanceAccounts.FindAsync(request.ToAccountId.Value);
                 if (toAccount is null || toAccount.HouseholdId != request.HouseholdId)
-                    return ApiResponse<TransactionResponse>.ErrorResponse("Destination account not found");
+                    return ApiResponse<TransactionResponse>.ErrorResponse(ApiErrorCode.NotFound, "Destination account not found");
             }
 
             FinancePlanningItem? planningItem = null;
@@ -514,7 +514,7 @@ public class FinanceService : IFinanceService
             {
                 planningItem = await FindHouseholdPlanningItemAsync(request.PlanningItemId.Value, request.HouseholdId);
                 if (planningItem is null)
-                    return ApiResponse<TransactionResponse>.ErrorResponse("Planning item not found");
+                    return ApiResponse<TransactionResponse>.ErrorResponse(ApiErrorCode.NotFound, "Planning item not found");
             }
 
             var refMonth = !string.IsNullOrEmpty(request.RefMonth)
@@ -577,23 +577,23 @@ public class FinanceService : IFinanceService
                 .FirstOrDefaultAsync(t => t.Id == id);
 
             if (tx is null)
-                return ApiResponse<TransactionResponse>.ErrorResponse("Transaction not found");
+                return ApiResponse<TransactionResponse>.ErrorResponse(ApiErrorCode.NotFound, "Transaction not found");
 
             if (!await HasAccessAsync(tx.HouseholdId, userId))
-                return ApiResponse<TransactionResponse>.ErrorResponse("Access denied");
+                return ApiResponse<TransactionResponse>.ErrorResponse(ApiErrorCode.Forbidden, "Access denied");
 
             // IDOR guard: every referenced entity must belong to the transaction's household
             if (request.AccountId.HasValue &&
                 await FindHouseholdAccountAsync(request.AccountId.Value, tx.HouseholdId) is null)
-                return ApiResponse<TransactionResponse>.ErrorResponse("Account not found");
+                return ApiResponse<TransactionResponse>.ErrorResponse(ApiErrorCode.NotFound, "Account not found");
 
             if (request.ToAccountId.HasValue &&
                 await FindHouseholdAccountAsync(request.ToAccountId.Value, tx.HouseholdId) is null)
-                return ApiResponse<TransactionResponse>.ErrorResponse("Destination account not found");
+                return ApiResponse<TransactionResponse>.ErrorResponse(ApiErrorCode.NotFound, "Destination account not found");
 
             if (!request.ClearPlanningItemId && request.PlanningItemId.HasValue &&
                 await FindHouseholdPlanningItemAsync(request.PlanningItemId.Value, tx.HouseholdId) is null)
-                return ApiResponse<TransactionResponse>.ErrorResponse("Planning item not found");
+                return ApiResponse<TransactionResponse>.ErrorResponse(ApiErrorCode.NotFound, "Planning item not found");
 
             // Capture old values before mutation
             var oldAccountId = tx.AccountId;
@@ -694,10 +694,10 @@ public class FinanceService : IFinanceService
         {
             var tx = await m_context.FinanceTransactions.FindAsync(id);
             if (tx is null)
-                return ApiResponse<bool>.ErrorResponse("Transaction not found");
+                return ApiResponse<bool>.ErrorResponse(ApiErrorCode.NotFound, "Transaction not found");
 
             if (!await HasAccessAsync(tx.HouseholdId, userId))
-                return ApiResponse<bool>.ErrorResponse("Access denied");
+                return ApiResponse<bool>.ErrorResponse(ApiErrorCode.Forbidden, "Access denied");
 
             if (tx.PlanningItemId.HasValue)
             {
@@ -729,7 +729,7 @@ public class FinanceService : IFinanceService
         try
         {
             if (!await HasAccessAsync(request.HouseholdId, userId))
-                return ApiResponse<ImportResult>.ErrorResponse("Access denied");
+                return ApiResponse<ImportResult>.ErrorResponse(ApiErrorCode.Forbidden, "Access denied");
 
             var accountIds = request.Transactions
                 .Where(t => t.AccountId.HasValue)
@@ -799,7 +799,7 @@ public class FinanceService : IFinanceService
         try
         {
             if (!await HasAccessAsync(request.HouseholdId, userId))
-                return ApiResponse<ImportResult>.ErrorResponse("Access denied");
+                return ApiResponse<ImportResult>.ErrorResponse(ApiErrorCode.Forbidden, "Access denied");
 
             var validTypes = new[] { "account", "cc" };
             var validCurrencies = new[] { "BRL", "EUR", "USD", "PYG" };
@@ -855,7 +855,7 @@ public class FinanceService : IFinanceService
         try
         {
             if (!await HasAccessAsync(householdId, userId))
-                return ApiResponse<BudgetResponse>.ErrorResponse("Access denied");
+                return ApiResponse<BudgetResponse>.ErrorResponse(ApiErrorCode.Forbidden, "Access denied");
 
             var budget = await m_context.FinanceBudgets
                 .FirstOrDefaultAsync(b => b.HouseholdId == householdId);
@@ -878,7 +878,7 @@ public class FinanceService : IFinanceService
         try
         {
             if (!await HasAccessAsync(request.HouseholdId, userId))
-                return ApiResponse<BudgetResponse>.ErrorResponse("Access denied");
+                return ApiResponse<BudgetResponse>.ErrorResponse(ApiErrorCode.Forbidden, "Access denied");
 
             var existing = await m_context.FinanceBudgets
                 .FirstOrDefaultAsync(b => b.HouseholdId == request.HouseholdId);
@@ -921,7 +921,7 @@ public class FinanceService : IFinanceService
         try
         {
             if (!await HasAccessAsync(householdId, userId))
-                return ApiResponse<RatesResponse>.ErrorResponse("Access denied");
+                return ApiResponse<RatesResponse>.ErrorResponse(ApiErrorCode.Forbidden, "Access denied");
 
             var household = await m_context.Households.FindAsync(householdId);
             var defaultCurrency = household?.DefaultCurrency ?? "BRL";
@@ -955,7 +955,7 @@ public class FinanceService : IFinanceService
         try
         {
             if (!await HasAccessAsync(request.HouseholdId, userId))
-                return ApiResponse<RatesResponse>.ErrorResponse("Access denied");
+                return ApiResponse<RatesResponse>.ErrorResponse(ApiErrorCode.Forbidden, "Access denied");
 
             var existing = await m_context.FinanceRates
                 .FirstOrDefaultAsync(r => r.HouseholdId == request.HouseholdId);
@@ -996,10 +996,10 @@ public class FinanceService : IFinanceService
         try
         {
             if (!await HasAccessAsync(householdId, userId))
-                return ApiResponse<DashboardResponse>.ErrorResponse("Access denied");
+                return ApiResponse<DashboardResponse>.ErrorResponse(ApiErrorCode.Forbidden, "Access denied");
 
             if (!System.Text.RegularExpressions.Regex.IsMatch(month, @"^\d{4}-\d{2}$"))
-                return ApiResponse<DashboardResponse>.ErrorResponse("Month must be in YYYY-MM format");
+                return ApiResponse<DashboardResponse>.ErrorResponse(ApiErrorCode.Validation, "Month must be in YYYY-MM format");
 
             // Load household default currency
             var household = await m_context.Households.FindAsync(householdId);

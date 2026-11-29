@@ -560,7 +560,6 @@ Captura exceções globais e converte para respostas JSON:
 | `Serilog.Enrichers.Environment` | 3.0.1 | Enrich com env vars |
 | `Serilog.Enrichers.Thread` | 4.0.0 | Enrich com thread info |
 | `OneOf` | 3.0.271 | Discriminated unions |
-| `supabase-csharp` | 0.16.2 | Cliente Supabase C# (reservado, não usado ativamente) |
 | `Swashbuckle.AspNetCore` | 7.2.0 | Swagger / OpenAPI |
 
 ---

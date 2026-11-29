@@ -15,6 +15,7 @@ public class FinanceService : IFinanceService
     private readonly ILogger<FinanceService> m_logger;
     private readonly ApplicationDbContext m_context;
     private readonly IHttpClientFactory m_httpClientFactory;
+    private readonly TimeProvider m_timeProvider;
 
     private static readonly string[] ValidCategories = ["lf", "cf", "co", "mt", "pr", "es"];
     private static readonly string[] KnownCurrencies = ["BRL", "EUR", "USD", "PYG"];
@@ -24,11 +25,12 @@ public class FinanceService : IFinanceService
         Dictionary<string, decimal> Rates
     );
 
-    public FinanceService(ILogger<FinanceService> logger, ApplicationDbContext context, IHttpClientFactory httpClientFactory)
+    public FinanceService(ILogger<FinanceService> logger, ApplicationDbContext context, IHttpClientFactory httpClientFactory, TimeProvider timeProvider)
     {
         m_logger = logger;
         m_context = context;
         m_httpClientFactory = httpClientFactory;
+        m_timeProvider = timeProvider;
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────
@@ -232,7 +234,7 @@ public class FinanceService : IFinanceService
                 DueDay = request.DueDay,
                 Limit = request.Limit,
                 Balance = request.Balance,
-                CreatedAt = DateTime.UtcNow,
+                CreatedAt = m_timeProvider.GetUtcNow().UtcDateTime,
             };
 
             m_context.FinanceAccounts.Add(account);
@@ -540,7 +542,7 @@ public class FinanceService : IFinanceService
                 ToAccountId = request.Type == "transfer" ? request.ToAccountId : null,
                 ToAmount = request.Type == "transfer" ? (request.ToAmount ?? request.Amount) : null,
                 AppliedRate = await FetchHistoricalRateAsync(request.Date, request.Currency, defaultCurrency),
-                CreatedAt = DateTime.UtcNow,
+                CreatedAt = m_timeProvider.GetUtcNow().UtcDateTime,
             };
 
             tx.PlanningItemId = request.PlanningItemId;
@@ -767,7 +769,7 @@ public class FinanceService : IFinanceService
                     RefMonth = refMonth,
                     Type = item.Type,
                     Category = item.Type == "income" ? null : item.Category,
-                    CreatedAt = DateTime.UtcNow,
+                    CreatedAt = m_timeProvider.GetUtcNow().UtcDateTime,
                 });
                 imported++;
             }
@@ -830,7 +832,7 @@ public class FinanceService : IFinanceService
                     DueDay = item.Type == "cc" ? item.DueDay : null,
                     Limit = item.Type == "cc" ? item.Limit : null,
                     Balance = item.Balance,
-                    CreatedAt = DateTime.UtcNow,
+                    CreatedAt = m_timeProvider.GetUtcNow().UtcDateTime,
                 });
                 imported++;
             }
@@ -892,14 +894,14 @@ public class FinanceService : IFinanceService
                     Income = request.Income ?? 0m,
                     IncomeCurrency = request.IncomeCurrency ?? "BRL",
                     Goals = request.Goals,
-                    UpdatedAt = DateTime.UtcNow,
+                    UpdatedAt = m_timeProvider.GetUtcNow().UtcDateTime,
                 };
                 m_context.FinanceBudgets.Add(existing);
             }
             else
             {
                 existing.Goals = request.Goals;
-                existing.UpdatedAt = DateTime.UtcNow;
+                existing.UpdatedAt = m_timeProvider.GetUtcNow().UtcDateTime;
             }
 
             await m_context.SaveChangesAsync();
@@ -938,7 +940,7 @@ public class FinanceService : IFinanceService
                 Id = ratesEntity?.Id ?? Guid.Empty,
                 HouseholdId = householdId,
                 Rates = liveRates,
-                UpdatedAt = DateTime.UtcNow,
+                UpdatedAt = m_timeProvider.GetUtcNow().UtcDateTime,
             };
 
             return ApiResponse<RatesResponse>.SuccessResponse(response);
@@ -967,14 +969,14 @@ public class FinanceService : IFinanceService
                     Id = Guid.NewGuid(),
                     HouseholdId = request.HouseholdId,
                     Rates = request.Rates,
-                    UpdatedAt = DateTime.UtcNow,
+                    UpdatedAt = m_timeProvider.GetUtcNow().UtcDateTime,
                 };
                 m_context.FinanceRates.Add(existing);
             }
             else
             {
                 existing.Rates = request.Rates;
-                existing.UpdatedAt = DateTime.UtcNow;
+                existing.UpdatedAt = m_timeProvider.GetUtcNow().UtcDateTime;
             }
 
             await m_context.SaveChangesAsync();
@@ -1139,11 +1141,11 @@ public class FinanceService : IFinanceService
             RecurrenceDay = dueDay,
             IsActive = true,
             CreatedBy = userId,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = m_timeProvider.GetUtcNow().UtcDateTime,
         };
         m_context.TaskRecurrences.Add(recurrence);
 
-        var firstDate = NextMonthlyOccurrence(dueDay);
+        var firstDate = NextMonthlyOccurrence(DateOnly.FromDateTime(m_timeProvider.GetUtcNow().UtcDateTime), dueDay);
         m_context.Tasks.Add(new TaskEntity
         {
             Id = Guid.NewGuid(),
@@ -1154,8 +1156,8 @@ public class FinanceService : IFinanceService
             DueDate = firstDate.ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc),
             Status = "active",
             CreatedBy = userId,
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow,
+            CreatedAt = m_timeProvider.GetUtcNow().UtcDateTime,
+            UpdatedAt = m_timeProvider.GetUtcNow().UtcDateTime,
         });
 
         return recurrence.Id;
@@ -1163,7 +1165,7 @@ public class FinanceService : IFinanceService
 
     private async Task UpdateFutureCcTaskTitlesAsync(Guid recurrenceId, string newTitle)
     {
-        var todayDt = DateOnly.FromDateTime(DateTime.UtcNow).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var todayDt = DateOnly.FromDateTime(m_timeProvider.GetUtcNow().UtcDateTime).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var futureTasks = await m_context.Tasks
             .Where(t => t.RecurrenceId == recurrenceId && t.DueDate >= todayDt && t.Status == "active")
             .ToListAsync();
@@ -1171,13 +1173,12 @@ public class FinanceService : IFinanceService
         foreach (var t in futureTasks)
         {
             t.Title = newTitle;
-            t.UpdatedAt = DateTime.UtcNow;
+            t.UpdatedAt = m_timeProvider.GetUtcNow().UtcDateTime;
         }
     }
 
-    private static DateOnly NextMonthlyOccurrence(int dayOfMonth)
+    private static DateOnly NextMonthlyOccurrence(DateOnly today, int dayOfMonth)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         for (int offset = 0; offset < 2; offset++)
         {
             var anchor = today.AddMonths(offset);

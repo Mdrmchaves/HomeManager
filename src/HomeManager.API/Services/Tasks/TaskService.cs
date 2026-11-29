@@ -13,20 +13,22 @@ public class TaskService : ITaskService
 {
     private readonly ApplicationDbContext m_context;
     private readonly ILogger<TaskService> m_logger;
+    private readonly TimeProvider m_timeProvider;
 
     // Brazil/Porto Alegre = UTC-3, no daylight saving currently.
     // TODO future: move to a column on the household if users in other timezones are added.
     private static readonly TimeSpan m_householdOffset = TimeSpan.FromHours(-3);
 
-    public TaskService(ApplicationDbContext context, ILogger<TaskService> logger)
+    public TaskService(ApplicationDbContext context, ILogger<TaskService> logger, TimeProvider timeProvider)
     {
         m_context = context;
         m_logger = logger;
+        m_timeProvider = timeProvider;
     }
 
     private DateOnly TodayInHouseholdTz()
     {
-        var nowLocal = DateTime.UtcNow + m_householdOffset;
+        var nowLocal = m_timeProvider.GetUtcNow().UtcDateTime + m_householdOffset;
         return DateOnly.FromDateTime(nowLocal);
     }
 
@@ -204,8 +206,8 @@ public class TaskService : ITaskService
                 DueDate = dueDateValue,
                 Status = "active",
                 CreatedBy = recurrence.CreatedBy,
-                CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow,
+                CreatedAt = m_timeProvider.GetUtcNow().UtcDateTime,
+                UpdatedAt = m_timeProvider.GetUtcNow().UtcDateTime,
             });
         }
 
@@ -286,8 +288,8 @@ public class TaskService : ITaskService
                     DueDate = normalizedDueDate,
                     Status = "active",
                     CreatedBy = userId,
-                    CreatedAt = DateTime.UtcNow,
-                    UpdatedAt = DateTime.UtcNow,
+                    CreatedAt = m_timeProvider.GetUtcNow().UtcDateTime,
+                    UpdatedAt = m_timeProvider.GetUtcNow().UtcDateTime,
                 };
 
                 m_context.Tasks.Add(task);
@@ -305,7 +307,7 @@ public class TaskService : ITaskService
                     RecurrenceDay = request.RecurrenceDay,
                     IsActive = true,
                     CreatedBy = userId,
-                    CreatedAt = DateTime.UtcNow,
+                    CreatedAt = m_timeProvider.GetUtcNow().UtcDateTime,
                 };
 
                 m_context.TaskRecurrences.Add(recurrence);
@@ -326,8 +328,8 @@ public class TaskService : ITaskService
                     DueDate = dueDate,
                     Status = "active",
                     CreatedBy = userId,
-                    CreatedAt = DateTime.UtcNow,
-                    UpdatedAt = DateTime.UtcNow,
+                    CreatedAt = m_timeProvider.GetUtcNow().UtcDateTime,
+                    UpdatedAt = m_timeProvider.GetUtcNow().UtcDateTime,
                 };
 
                 m_context.Tasks.Add(task);
@@ -420,7 +422,7 @@ public class TaskService : ITaskService
                 task.DueDate = null;
             else if (request.DueDate != null)
                 task.DueDate = DateOnly.FromDateTime(request.DueDate.Value).ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc);
-            task.UpdatedAt = DateTime.UtcNow;
+            task.UpdatedAt = m_timeProvider.GetUtcNow().UtcDateTime;
 
             await m_context.SaveChangesAsync();
 
@@ -487,9 +489,9 @@ public class TaskService : ITaskService
             }
 
             task.Status = "completed";
-            task.CompletedAt = DateTime.UtcNow;
+            task.CompletedAt = m_timeProvider.GetUtcNow().UtcDateTime;
             task.CompletedBy = userId;
-            task.UpdatedAt = DateTime.UtcNow;
+            task.UpdatedAt = m_timeProvider.GetUtcNow().UtcDateTime;
 
             await m_context.SaveChangesAsync();
 
@@ -528,7 +530,7 @@ public class TaskService : ITaskService
             task.Status = "active";
             task.CompletedAt = null;
             task.CompletedBy = null;
-            task.UpdatedAt = DateTime.UtcNow;
+            task.UpdatedAt = m_timeProvider.GetUtcNow().UtcDateTime;
 
             await m_context.SaveChangesAsync();
 

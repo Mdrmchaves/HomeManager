@@ -92,8 +92,8 @@ export class ItemFormComponent implements OnInit {
     try {
       let photoUrl = this.item?.photoUrl;
       if (this.selectedFile()) {
-        const tempId = crypto.randomUUID();
-        photoUrl = await this.supabaseService.uploadItemPhoto(this.selectedFile()!, tempId);
+        const householdId = this.item?.householdId ?? this.householdId;
+        photoUrl = await this.supabaseService.uploadItemPhoto(this.selectedFile()!, householdId);
       }
 
       const v = this.form.getRawValue();

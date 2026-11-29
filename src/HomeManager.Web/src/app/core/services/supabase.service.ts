@@ -86,15 +86,15 @@ export class SupabaseService {
     return this.currentUserSubject.value;
   }
 
-  // Upload de imagem — retorna o path (ex: "items/uuid-ts.jpg"), não a URL pública
-  async uploadItemPhoto(file: File, itemId: string): Promise<string> {
-    const fileExt = file.name.split('.').pop();
-    const fileName = `${itemId}-${Date.now()}.${fileExt}`;
-    const filePath = `items/${fileName}`;
+  // Upload de imagem — retorna o path (ex: "<householdId>/uuid.jpg"), não a URL pública.
+  // O 1º segmento tem de ser o household: as policies do bucket só deixam membros ler/enviar nessa pasta.
+  async uploadItemPhoto(file: File, householdId: string): Promise<string> {
+    const fileExt = (file.name.split('.').pop() || 'jpg').toLowerCase();
+    const filePath = `${householdId}/${crypto.randomUUID()}.${fileExt}`;
 
     const { error } = await this.supabase.storage
       .from('item-photos')
-      .upload(filePath, file);
+      .upload(filePath, file, { upsert: false, contentType: file.type || undefined });
 
     if (error) throw error;
 

@@ -16,8 +16,7 @@ namespace HomeManager.API.Tests.Infrastructure;
 /// </summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly PostgreSqlContainer m_postgres = new PostgreSqlBuilder()
-        .WithImage("postgres:17-alpine")
+    private readonly PostgreSqlContainer m_postgres = new PostgreSqlBuilder("postgres:17-alpine")
         .Build();
 
     public Seed Seed { get; private set; } = null!;
@@ -62,12 +61,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services
                 .AddAuthentication(o =>
                 {
-                    o.DefaultScheme = TestAuthHandler.Scheme;
-                    o.DefaultAuthenticateScheme = TestAuthHandler.Scheme;
-                    o.DefaultChallengeScheme = TestAuthHandler.Scheme;
-                    o.DefaultForbidScheme = TestAuthHandler.Scheme;
+                    o.DefaultScheme = TestAuthHandler.SchemeName;
+                    o.DefaultAuthenticateScheme = TestAuthHandler.SchemeName;
+                    o.DefaultChallengeScheme = TestAuthHandler.SchemeName;
+                    o.DefaultForbidScheme = TestAuthHandler.SchemeName;
                 })
-                .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.Scheme, _ => { });
+                .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
         });
     }
 

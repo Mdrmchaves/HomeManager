@@ -3,6 +3,7 @@ using HomeManager.API.Models;
 using HomeManager.API.Models.DTOs;
 using HomeManager.API.Models.DTOs.Requests;
 using HomeManager.API.Services;
+using HomeManager.API.Services.Authorization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -149,6 +150,8 @@ public class InventoryController : ControllerBase
         {
             if (result.Message == "Access denied")
                 return Forbid();
+            if (result.Message == HouseholdScope.NotFound)
+                return NotFound(result);
             return BadRequest(result);
         }
 

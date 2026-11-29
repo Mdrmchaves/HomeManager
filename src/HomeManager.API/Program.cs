@@ -121,7 +121,8 @@ try
 
     app.Run();
 }
-catch (Exception ex)
+// HostAbortedException is thrown on purpose by WebApplicationFactory (integration tests) — not a crash.
+catch (Exception ex) when (ex is not HostAbortedException)
 {
     Log.Fatal(ex, "Application terminated unexpectedly");
 }
@@ -129,3 +130,6 @@ finally
 {
     Log.CloseAndFlush();
 }
+
+// Exposes the entry point to WebApplicationFactory<Program> in tests/HomeManager.API.Tests.
+public partial class Program;

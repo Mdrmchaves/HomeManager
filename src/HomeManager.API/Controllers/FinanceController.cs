@@ -115,7 +115,14 @@ public class FinanceController : ControllerBase
     public async Task<ActionResult<ApiResponse<TransactionResponse>>> CreateTransaction(CreateTransactionRequest request)
     {
         var result = await m_financeService.CreateTransactionAsync(request, GetUserId());
-        if (!result.Success) return BadRequest(result);
+        if (!result.Success)
+        {
+            if (result.Message == "Access denied") return Forbid();
+            // Referenced account/planning item outside the household → 404 (does not reveal existence)
+            if (result.Message is "Account not found" or "Destination account not found" or "Planning item not found")
+                return NotFound(result);
+            return BadRequest(result);
+        }
         return CreatedAtAction(nameof(GetTransaction), new { id = result.Data!.Id }, result);
     }
 

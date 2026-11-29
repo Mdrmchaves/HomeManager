@@ -3,6 +3,7 @@ using HomeManager.API.Models;
 using HomeManager.API.Models.DTOs;
 using HomeManager.API.Models.DTOs.Requests;
 using HomeManager.API.Services;
+using HomeManager.API.Services.Authorization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -75,7 +76,7 @@ public class PantryController : ControllerBase
         var response = await _pantryService.CreateItemAsync(request, GetUserId());
 
         if (!response.Success)
-            return BadRequest(response);
+            return response.Message == HouseholdScope.NotFound ? NotFound(response) : BadRequest(response);
 
         return CreatedAtAction(nameof(GetItem), new { id = response.Data!.Id }, response);
     }

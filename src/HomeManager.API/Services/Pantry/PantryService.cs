@@ -3,6 +3,7 @@ using HomeManager.API.Models;
 using HomeManager.API.Models.DTOs;
 using HomeManager.API.Models.DTOs.Requests;
 using HomeManager.API.Models.Inventory;
+using HomeManager.API.Services.Authorization;
 using Microsoft.EntityFrameworkCore;
 
 namespace HomeManager.API.Services;
@@ -92,6 +93,10 @@ public class PantryService : IPantryService
                 "Household not found or access denied"
             );
 
+        if (!await _context.LocationInHouseholdAsync(request.LocationId, request.HouseholdId)
+            || !await _context.CategoryInHouseholdAsync(request.CategoryId, request.HouseholdId))
+            return ApiResponse<PantryItemResponse>.ErrorResponse(HouseholdScope.NotFound);
+
         var item = new PantryItem
         {
             Id = Guid.NewGuid(),
@@ -146,6 +151,10 @@ public class PantryService : IPantryService
             return ApiResponse<PantryItemResponse>.ErrorResponse(
                 "Pantry item not found or access denied"
             );
+
+        if (!await _context.LocationInHouseholdAsync(request.LocationId, item.HouseholdId)
+            || !await _context.CategoryInHouseholdAsync(request.CategoryId, item.HouseholdId))
+            return ApiResponse<PantryItemResponse>.ErrorResponse(HouseholdScope.NotFound);
 
         item.Name = request.Name ?? item.Name;
         item.Quantity = request.Quantity ?? item.Quantity;

@@ -3,6 +3,7 @@ using HomeManager.API.Models;
 using HomeManager.API.Models.DTOs;
 using HomeManager.API.Models.DTOs.Requests;
 using HomeManager.API.Models.Inventory;
+using HomeManager.API.Services.Authorization;
 using Microsoft.EntityFrameworkCore;
 
 namespace HomeManager.API.Services;
@@ -138,7 +139,7 @@ public class InventoryService : IInventoryService
                 .ToList();
 
             var locationMap = await _context
-                .Locations.Where(l => locationIds.Contains(l.Id))
+                .Locations.Where(l => l.HouseholdId == householdId && locationIds.Contains(l.Id))
                 .ToDictionaryAsync(l => l.Id);
 
             var result = groups
@@ -376,6 +377,11 @@ public class InventoryService : IInventoryService
                 return ApiResponse<ItemResponse>.ErrorResponse("Access denied");
             }
 
+            if (!await ReferencesInHouseholdAsync(
+                    request.HouseholdId, userId, request.LocationId, request.CategoryId,
+                    request.ListId, request.OwnerId, request.PhotoUrl, currentPhotoUrl: null))
+                return ApiResponse<ItemResponse>.ErrorResponse(HouseholdScope.NotFound);
+
             var item = new InventoryItem
             {
                 Id = Guid.NewGuid(),
@@ -443,6 +449,14 @@ public class InventoryService : IInventoryService
             {
                 _logger.LogWarning("Item {ItemId} not found for user {UserId}", id, userId);
                 return ApiResponse<bool>.ErrorResponse("Not found");
+            }
+
+            if (!await ReferencesInHouseholdAsync(
+                    item.HouseholdId, userId, request.LocationId, request.CategoryId,
+                    request.ListId, request.OwnerId, request.PhotoUrl, currentPhotoUrl: item.PhotoUrl))
+            {
+                _logger.LogWarning("Item {ItemId} update rejected: reference outside household", id);
+                return ApiResponse<bool>.ErrorResponse(HouseholdScope.NotFound);
             }
 
             item.Name = request.Name ?? item.Name;
@@ -588,4 +602,15 @@ public class InventoryService : IInventoryService
             return ApiResponse<ItemResponse>.ErrorResponse($"Error restoring item: {ex.Message}");
         }
     }
+
+    /// <summary>IDOR guard: every ID/path the client sends must belong to the item's household.</summary>
+    private async Task<bool> ReferencesInHouseholdAsync(
+        Guid householdId, Guid userId,
+        Guid? locationId, Guid? categoryId, Guid? listId, Guid? ownerId,
+        string? photoUrl, string? currentPhotoUrl) =>
+        await _context.LocationInHouseholdAsync(locationId, householdId)
+        && await _context.CategoryInHouseholdAsync(categoryId, householdId)
+        && await _context.ListInHouseholdAsync(listId, householdId)
+        && await _context.IsMemberOrNullAsync(ownerId, householdId)
+        && await _context.PhotoPathAllowedAsync(photoUrl, householdId, userId, currentPhotoUrl);
 }

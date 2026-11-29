@@ -3,6 +3,7 @@ using HomeManager.API.Models;
 using HomeManager.API.Models.DTOs;
 using HomeManager.API.Models.DTOs.Requests;
 using HomeManager.API.Models.Tasks;
+using HomeManager.API.Services.Authorization;
 using Microsoft.EntityFrameworkCore;
 using TaskEntity = HomeManager.API.Models.Tasks.Task;
 
@@ -263,6 +264,9 @@ public class TaskService : ITaskService
                 return ApiResponse<TaskResponse>.ErrorResponse("Forbidden");
             }
 
+            if (!await m_context.IsMemberOrNullAsync(request.AssigneeId, request.HouseholdId))
+                return ApiResponse<TaskResponse>.ErrorResponse(HouseholdScope.NotFound);
+
             TaskEntity task;
 
             if (request.RecurrencePattern == null)
@@ -405,6 +409,9 @@ public class TaskService : ITaskService
                 m_logger.LogWarning("Task {TaskId} not found for user {UserId}", id, userId);
                 return ApiResponse<TaskResponse>.ErrorResponse("Not found");
             }
+
+            if (!await m_context.IsMemberOrNullAsync(request.AssigneeId, task.HouseholdId))
+                return ApiResponse<TaskResponse>.ErrorResponse(HouseholdScope.NotFound);
 
             if (request.Title != null) task.Title = request.Title;
             if (request.Description != null) task.Description = request.Description;
@@ -556,6 +563,9 @@ public class TaskService : ITaskService
                 m_logger.LogWarning("Recurrence {RecurrenceId} not found for user {UserId}", recurrenceId, userId);
                 return ApiResponse<TaskRecurrenceResponse>.ErrorResponse("Not found");
             }
+
+            if (!await m_context.IsMemberOrNullAsync(request.AssigneeId, recurrence.HouseholdId))
+                return ApiResponse<TaskRecurrenceResponse>.ErrorResponse(HouseholdScope.NotFound);
 
             if (request.AssigneeId != null) recurrence.AssigneeId = request.AssigneeId;
             if (request.IsActive.HasValue) recurrence.IsActive = request.IsActive.Value;

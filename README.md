@@ -1,0 +1,118 @@
+# HomeManager
+
+![CI](https://github.com/Mdrmchaves/HomeManager/actions/workflows/ci.yml/badge.svg)
+
+A household management app for shared homes: track belongings, finances and tasks
+across one or more households with multiple members. This repository contains the
+.NET API and the Angular web app.
+
+**Live web app:** https://home-manager-wine.vercel.app (requires sign-up)
+
+<!-- Screenshots (add PNGs to docs/images/ and uncomment):
+![Finance dashboard](docs/images/finance-dashboard.png)
+![Belongings](docs/images/belongings.png)
+![Planning](docs/images/planning.png)
+-->
+
+## Features
+
+| Module | API | Web | Mobile* |
+|---|---|---|---|
+| Households: create, join with an invite code, multiple members | ✅ | ✅ | ✅ |
+| Household settings: rename, default currency, delete | ✅ | — | ✅ |
+| Belongings: items with locations, categories and photos | ✅ | ✅ | ✅ |
+| Belongings: resolve / restore items (history) | ✅ | — | ✅ |
+| Pantry (consumables) | ✅ | 🚧 | 🚧 |
+| Finance: accounts, credit cards with billing cycles, transactions, transfers, installments, budget, planning, exchange rates | ✅ | ✅ | ✅ |
+| Finance: bulk import of transactions and accounts (JSON) | ✅ | ✅ | — |
+| Tasks: CRUD, complete / reopen, recurrence, assignees | ✅ | 🚧 | ✅ |
+
+✅ implemented · 🚧 placeholder screen only ("coming soon") · — not available
+
+On the Web, the standalone `/budget` route is also a placeholder; budget is available
+inside the Finance screen. The Web dashboard timeline widget still uses mock data.
+
+\*Mobile client (React Native / Expo), kept in a separate repository.
+
+## Tech stack
+
+- **API:** .NET 10, ASP.NET Core, EF Core 9 + Npgsql 9.0.4 (pinned), FluentValidation, Serilog. Hosted on Render.
+- **Database:** PostgreSQL on Supabase, split into `shared`, `inventory`, `finance` and `tasks` schemas.
+- **Auth:** Supabase Auth. The API validates Supabase JWTs (issuer discovery plus the `authenticated` audience).
+- **Storage:** Supabase Storage (`item-photos` bucket, first path segment is the household id).
+- **Web:** Angular 21 (standalone components, Signals), Tailwind CSS v4. Deployed on Vercel.
+- **Exchange rates:** [Frankfurter API](https://frankfurter.dev), called by the API.
+- **Tests:** xUnit, `WebApplicationFactory`, Testcontainers (PostgreSQL).
+
+## Architecture notes
+
+- **Layering:** Controllers call services (one interface per domain), which use the EF Core `DbContext`.
+  Requests and responses use DTOs; input is validated with FluentValidation.
+- **Tenant isolation:** endpoints check household membership, and IDs referenced in a
+  request (account, location, category, planning item, assignee, photo path) are
+  verified to belong to the caller's household (`HouseholdScope`). Integration tests
+  cover cross-household (IDOR) access.
+- **Defense in depth:** the SQL scripts in [`supabase/sql/`](supabase/sql) enable
+  row-level security and scope storage policies per household.
+- **User sync:** a middleware mirrors the authenticated Supabase user into the local
+  `users` table (cached in memory).
+- **Frontend state:** finance data lives in a signal-based store (`FinanceStateService`)
+  with in-list updates and cache invalidation.
+
+## Getting started
+
+### Prerequisites
+
+.NET 10 SDK, Node.js 22, Docker (for the tests only), and a Supabase project (database and auth).
+
+### API
+
+```bash
+cd src/HomeManager.API
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=...;Port=5432;Database=postgres;Username=...;Password=..."
+dotnet user-secrets set "Supabase:Url" "https://<project>.supabase.co"
+dotnet run   # listens on http://localhost:8080 (or $PORT)
+```
+
+The environment variables `DATABASE_URL` and `SUPABASE_URL` take precedence over the
+settings above. `AllowedOrigins` (`;`-separated) configures CORS and defaults to
+`http://localhost:4200`. Swagger UI is available in the Development environment.
+
+### Web
+
+```bash
+cd src/HomeManager.Web
+npm install
+npm start    # http://localhost:4200
+```
+
+`npm start` first creates `src/environments/environment.development.ts` from
+`environment.ts` if it does not exist. That git-ignored file is where your local
+values go: `apiUrl` (for example `http://localhost:8080`), `supabase_url` and
+`supabase_anonKey`. For production builds, `npm run build` generates
+`environment.prod.ts` from the `API_URL`, `SUPABASE_URL` and `SUPABASE_ANON_KEY`
+environment variables.
+
+### Tests
+
+```bash
+dotnet test src/HomeManager.sln   # needs Docker running
+```
+
+The tests start a throwaway PostgreSQL container (`postgres:17-alpine`) through
+Testcontainers and refuse to run against a non-local database host.
+
+## Status
+
+Active personal project. Mobile is the current focus; the web app is being brought
+to feature parity (Pantry and Tasks screens in progress).
+
+## Development with AI assistants
+
+This repository includes a [`CLAUDE.md`](CLAUDE.md) file that gives coding agents
+(such as Claude Code) the project context: stack, constraints and conventions.
+Development is AI-assisted, with human review of the changes.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

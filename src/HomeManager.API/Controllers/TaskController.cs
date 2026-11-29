@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using HomeManager.API.Models;
 using HomeManager.API.Models.DTOs;
 using HomeManager.API.Models.DTOs.Requests;
@@ -12,24 +11,13 @@ namespace HomeManager.API.Controllers;
 [ApiController]
 [Route("api/tasks")]
 [Authorize]
-public class TaskController : ControllerBase
+public class TaskController : ApiControllerBase
 {
     private readonly ITaskService m_taskService;
 
     public TaskController(ITaskService taskService)
     {
         m_taskService = taskService;
-    }
-
-    private Guid GetUserId()
-    {
-        var userIdClaim =
-            User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value;
-
-        if (string.IsNullOrEmpty(userIdClaim))
-            throw new UnauthorizedAccessException("User ID not found in token");
-
-        return Guid.Parse(userIdClaim);
     }
 
     // GET: api/tasks?householdId={guid}&date={yyyy-MM-dd}

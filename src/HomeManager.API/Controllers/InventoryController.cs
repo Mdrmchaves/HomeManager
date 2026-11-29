@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using HomeManager.API.Models;
 using HomeManager.API.Models.DTOs;
 using HomeManager.API.Models.DTOs.Requests;
@@ -12,24 +11,13 @@ namespace HomeManager.API.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-public class InventoryController : ControllerBase
+public class InventoryController : ApiControllerBase
 {
     private readonly IInventoryService _inventoryService;
 
     public InventoryController(IInventoryService inventoryService)
     {
         _inventoryService = inventoryService;
-    }
-
-    private Guid GetUserId()
-    {
-        var userIdClaim =
-            User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value;
-
-        if (string.IsNullOrEmpty(userIdClaim))
-            throw new UnauthorizedAccessException("User ID not found in token");
-
-        return Guid.Parse(userIdClaim);
     }
 
     // GET: api/inventory/items?householdId={guid}&locationId={guid|"null"}&category={string}&status={string}&destination={string}&page={int}&pageSize={int}

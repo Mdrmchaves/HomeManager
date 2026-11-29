@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using HomeManager.API.Models;
 using HomeManager.API.Models.DTOs;
 using HomeManager.API.Models.DTOs.Requests;
@@ -11,24 +10,13 @@ namespace HomeManager.API.Controllers;
 [ApiController]
 [Route("api")]
 [Authorize]
-public class CategoryController : ControllerBase
+public class CategoryController : ApiControllerBase
 {
     private readonly ICategoryService _categoryService;
 
     public CategoryController(ICategoryService categoryService)
     {
         _categoryService = categoryService;
-    }
-
-    private Guid GetUserId()
-    {
-        var userIdClaim =
-            User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value;
-
-        if (string.IsNullOrEmpty(userIdClaim))
-            throw new UnauthorizedAccessException("User ID not found in token");
-
-        return Guid.Parse(userIdClaim);
     }
 
     // GET: api/households/{householdId}/categories?type=pertences

@@ -128,28 +128,42 @@ public class FinanceService : IFinanceService
     /// sign = +1 to apply the effect, -1 to reverse it.
     /// </summary>
     private async Task AdjustAccountBalancesAsync(
-        string type, Guid? accountId, decimal amount,
+        Guid householdId, string type, Guid? accountId, decimal amount,
         Guid? toAccountId, decimal? toAmount, int sign)
     {
         if (type == "transfer")
         {
             if (accountId.HasValue)
             {
-                var from = await m_context.FinanceAccounts.FindAsync(accountId.Value);
+                var from = await FindHouseholdAccountAsync(accountId.Value, householdId);
                 if (from is not null) from.Balance = (from.Balance ?? 0m) - sign * amount;
             }
             if (toAccountId.HasValue)
             {
-                var to = await m_context.FinanceAccounts.FindAsync(toAccountId.Value);
+                var to = await FindHouseholdAccountAsync(toAccountId.Value, householdId);
                 if (to is not null) to.Balance = (to.Balance ?? 0m) + sign * (toAmount ?? amount);
             }
         }
         else if (accountId.HasValue)
         {
-            var account = await m_context.FinanceAccounts.FindAsync(accountId.Value);
+            var account = await FindHouseholdAccountAsync(accountId.Value, householdId);
             if (account is not null)
                 account.Balance = (account.Balance ?? 0m) + sign * (type == "income" ? amount : -amount);
         }
+    }
+
+    /// <summary>Returns the account only if it belongs to the given household (IDOR guard).</summary>
+    private async Task<FinanceAccount?> FindHouseholdAccountAsync(Guid accountId, Guid householdId)
+    {
+        var account = await m_context.FinanceAccounts.FindAsync(accountId);
+        return account is not null && account.HouseholdId == householdId ? account : null;
+    }
+
+    /// <summary>Returns the planning item only if it belongs to the given household (IDOR guard).</summary>
+    private async Task<FinancePlanningItem?> FindHouseholdPlanningItemAsync(Guid planningItemId, Guid householdId)
+    {
+        var item = await m_context.FinancePlanningItems.FindAsync(planningItemId);
+        return item is not null && item.HouseholdId == householdId ? item : null;
     }
 
     // ── Accounts ─────────────────────────────────────────────────────────────
@@ -495,6 +509,14 @@ public class FinanceService : IFinanceService
                     return ApiResponse<TransactionResponse>.ErrorResponse("Destination account not found");
             }
 
+            FinancePlanningItem? planningItem = null;
+            if (request.PlanningItemId.HasValue)
+            {
+                planningItem = await FindHouseholdPlanningItemAsync(request.PlanningItemId.Value, request.HouseholdId);
+                if (planningItem is null)
+                    return ApiResponse<TransactionResponse>.ErrorResponse("Planning item not found");
+            }
+
             var refMonth = !string.IsNullOrEmpty(request.RefMonth)
                 ? request.RefMonth
                 : CalcRefMonth(request.Date, account);
@@ -523,17 +545,13 @@ public class FinanceService : IFinanceService
 
             tx.PlanningItemId = request.PlanningItemId;
             m_context.FinanceTransactions.Add(tx);
-            await AdjustAccountBalancesAsync(tx.Type, tx.AccountId, tx.Amount, tx.ToAccountId, tx.ToAmount, +1);
+            await AdjustAccountBalancesAsync(tx.HouseholdId, tx.Type, tx.AccountId, tx.Amount, tx.ToAccountId, tx.ToAmount, +1);
 
-            if (request.PlanningItemId.HasValue)
+            if (planningItem is { Type: "installment" })
             {
-                var planningItem = await m_context.FinancePlanningItems.FindAsync(request.PlanningItemId.Value);
-                if (planningItem is { Type: "installment" })
-                {
-                    planningItem.InstallmentsPaid++;
-                    if (planningItem.InstallmentsPaid >= (planningItem.TotalInstallments ?? int.MaxValue))
-                        planningItem.IsActive = false;
-                }
+                planningItem.InstallmentsPaid++;
+                if (planningItem.InstallmentsPaid >= (planningItem.TotalInstallments ?? int.MaxValue))
+                    planningItem.IsActive = false;
             }
 
             await m_context.SaveChangesAsync();
@@ -563,6 +581,19 @@ public class FinanceService : IFinanceService
 
             if (!await HasAccessAsync(tx.HouseholdId, userId))
                 return ApiResponse<TransactionResponse>.ErrorResponse("Access denied");
+
+            // IDOR guard: every referenced entity must belong to the transaction's household
+            if (request.AccountId.HasValue &&
+                await FindHouseholdAccountAsync(request.AccountId.Value, tx.HouseholdId) is null)
+                return ApiResponse<TransactionResponse>.ErrorResponse("Account not found");
+
+            if (request.ToAccountId.HasValue &&
+                await FindHouseholdAccountAsync(request.ToAccountId.Value, tx.HouseholdId) is null)
+                return ApiResponse<TransactionResponse>.ErrorResponse("Destination account not found");
+
+            if (!request.ClearPlanningItemId && request.PlanningItemId.HasValue &&
+                await FindHouseholdPlanningItemAsync(request.PlanningItemId.Value, tx.HouseholdId) is null)
+                return ApiResponse<TransactionResponse>.ErrorResponse("Planning item not found");
 
             // Capture old values before mutation
             var oldAccountId = tx.AccountId;
@@ -620,7 +651,7 @@ public class FinanceService : IFinanceService
             {
                 if (oldPlanningItemId.HasValue)
                 {
-                    var oldItem = await m_context.FinancePlanningItems.FindAsync(oldPlanningItemId.Value);
+                    var oldItem = await FindHouseholdPlanningItemAsync(oldPlanningItemId.Value, tx.HouseholdId);
                     if (oldItem is { Type: "installment" })
                     {
                         oldItem.InstallmentsPaid = Math.Max(0, oldItem.InstallmentsPaid - 1);
@@ -630,7 +661,7 @@ public class FinanceService : IFinanceService
                 }
                 if (newPlanningItemId.HasValue)
                 {
-                    var newItem = await m_context.FinancePlanningItems.FindAsync(newPlanningItemId.Value);
+                    var newItem = await FindHouseholdPlanningItemAsync(newPlanningItemId.Value, tx.HouseholdId);
                     if (newItem is { Type: "installment" })
                     {
                         newItem.InstallmentsPaid++;
@@ -642,8 +673,8 @@ public class FinanceService : IFinanceService
             }
 
             // Reverse old balance effect, then apply new
-            await AdjustAccountBalancesAsync(oldType, oldAccountId, oldAmount, oldToAccountId, oldToAmount, -1);
-            await AdjustAccountBalancesAsync(tx.Type, tx.AccountId, tx.Amount, tx.ToAccountId, tx.ToAmount, +1);
+            await AdjustAccountBalancesAsync(tx.HouseholdId, oldType, oldAccountId, oldAmount, oldToAccountId, oldToAmount, -1);
+            await AdjustAccountBalancesAsync(tx.HouseholdId, tx.Type, tx.AccountId, tx.Amount, tx.ToAccountId, tx.ToAmount, +1);
 
             await m_context.SaveChangesAsync();
 
@@ -670,7 +701,7 @@ public class FinanceService : IFinanceService
 
             if (tx.PlanningItemId.HasValue)
             {
-                var planningItem = await m_context.FinancePlanningItems.FindAsync(tx.PlanningItemId.Value);
+                var planningItem = await FindHouseholdPlanningItemAsync(tx.PlanningItemId.Value, tx.HouseholdId);
                 if (planningItem is { Type: "installment" })
                 {
                     planningItem.InstallmentsPaid = Math.Max(0, planningItem.InstallmentsPaid - 1);
@@ -679,7 +710,7 @@ public class FinanceService : IFinanceService
                 }
             }
 
-            await AdjustAccountBalancesAsync(tx.Type, tx.AccountId, tx.Amount, tx.ToAccountId, tx.ToAmount, -1);
+            await AdjustAccountBalancesAsync(tx.HouseholdId, tx.Type, tx.AccountId, tx.Amount, tx.ToAccountId, tx.ToAmount, -1);
             m_context.FinanceTransactions.Remove(tx);
             await m_context.SaveChangesAsync();
 
@@ -727,7 +758,8 @@ public class FinanceService : IFinanceService
                     Id = Guid.NewGuid(),
                     HouseholdId = request.HouseholdId,
                     CreatedBy = userId,
-                    AccountId = item.AccountId,
+                    // Only keep accounts from this household (IDOR guard)
+                    AccountId = account?.Id,
                     Description = item.Description,
                     Amount = item.Amount,
                     Currency = item.Currency,

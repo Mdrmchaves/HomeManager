@@ -8,7 +8,7 @@
 
 ## Visão Geral
 
-Aplicação de gestão doméstica. Módulos: **Pertences** (bens duráveis), **Despensa** (consumíveis), **Finance** (contas, transações, orçamento, câmbio), **Tasks** (CRUD + complete/reopen), Dashboard.
+Aplicação de gestão doméstica. Módulos: **Pertences** (bens duráveis), **Despensa** (consumíveis), **Finance** (contas, transações, orçamento, planeamento, câmbio), **Tasks** (CRUD + complete/reopen), Dashboard.
 
 **Clientes:**
 - **Primário**: HomeManager.Mobile (repo separado, React Native) — prioridade máxima de compatibilidade
@@ -27,17 +27,20 @@ Aplicação de gestão doméstica. Módulos: **Pertences** (bens duráveis), **D
 
 ---
 
-## Estado Actual (2026-06-17)
+## Estado Actual (2026-11-30)
 
-**Funcional end-to-end**: Auth, Households, Pertences CRUD + resolve/restore (só backend), Locations CRUD, Finance completo (contas, transações, templates, orçamento, câmbio, dashboard calculado), Tasks CRUD + complete/reopen.
+**Funcional end-to-end**: Auth, Households, Pertences CRUD + resolve/restore (só backend), Locations CRUD, Finance completo (contas, transações, orçamento, câmbio, dashboard calculado), Planning (`finance.planning_items`, `PlanningController` em `/api/planning`; um item pode gerar tarefas recorrentes/parcelas em `tasks`), Tasks CRUD + complete/reopen (`ClearDueDate` no PUT limpa o prazo).
+
+**Infra**: testes em `tests/HomeManager.API.Tests` (xUnit + `WebApplicationFactory` + Testcontainers; `dotnet test src/HomeManager.sln`, exige Docker); CI em `.github/workflows/ci.yml`; IDOR: ids referenciados num pedido são validados contra o household do utilizador via `Services/Authorization/HouseholdScope.cs`; scripts SQL de RLS/storage em `supabase/sql/` (item-photos: 1.º segmento do path = household id); controllers herdam de `ApiControllerBase` (`GetUserId`, `FromError`).
 
 **Bugs/Gaps activos:**
 
 | ID | Descrição | Impacto |
 |----|-----------|---------|
 | BUG-01 ⚠️ | `GET /api/inventory/items` retorna `PagedResponse<ItemResponse>` mas `InventoryService` (Web) espera `ItemResponse[]` — frontend Web quebrado | Alto |
-| GAP-03 | UI da Despensa mostra "Em breve" — backend 100% funcional | Alto |
+| GAP-03 | UI da Despensa (`despensa-tab.html`) mostra "Em breve" — backend 100% funcional (`PantryController`) | Alto |
 | BUG-02 | `InventoryItem` model (Web) sem `status` e `resolvedAt` | Médio |
+| GAP-04 | Web: `/tasks` e `/budget` são placeholders "Em breve" (budget existe dentro do ecrã Finance) | Médio |
 
 ---
 
@@ -53,6 +56,8 @@ Aplicação de gestão doméstica. Módulos: **Pertences** (bens duráveis), **D
 | **`postcss.config.json` deve ser JSON** (nunca `.js`/`.mjs`) | esbuild do Angular ignora silenciosamente configs não-JSON |
 | **Não usar Angular Material na UI** | Stack é Tailwind puro — Material está instalado mas não usado |
 | **Não usar `ChangeDetectorRef`/`markForCheck()`** | Arquitectura é 100% Angular Signals |
+| **Services de Finance/Planning/Tasks usam o `TimeProvider` injectado**, nunca `DateTime.UtcNow` | Os testes controlam o relógio |
+| **Erros de service levam `ApiErrorCode`; controllers mapeiam via `FromError`** — nunca comparar `Message` | `ErrorCode` é interno (`[JsonIgnore]`), o contrato JSON não muda |
 | **Mudanças breaking na API requerem coordenação com Mobile** | Mobile é o cliente primário |
 | **Migrações são irreversíveis em produção** | Confirmar com utilizador antes de criar qualquer migração |
 
@@ -62,7 +67,7 @@ Aplicação de gestão doméstica. Módulos: **Pertences** (bens duráveis), **D
 
 - **`ValidAudience = "authenticated"`** — activo. Supabase emite JWTs com este audience exacto.
 - **UserSyncMiddleware** usa `IMemoryCache` (TTL 5 min) — evita upsert à DB em cada request.
-- **`CalcRefMonth` (Finance)**: CC com `closeDay` definido — se `date.Day > closeDay` → `refMonth = mês seguinte`; senão → `refMonth = mês da data`. Conta normal → `refMonth = mês da data`.
+- **`CalcRefMonth` (Finance)**: CC com `closeDay` definido — se `date.Day > closeDay` → `refMonth = mês seguinte`; senão → `refMonth = mês da data`. Com `closeMonthIsNext = true` (fecho no mês seguinte) a regra inverte-se: `date.Day <= closeDay` → `refMonth = mês anterior`; senão mês da data. Conta normal (ou sem `closeDay`) → `refMonth = mês da data`.
 - **`locationId = "null"` (string)** — para filtrar itens sem localização, passar a string literal `"null"`, não null/omitir.
 - **Pantry DELETE retorna 200 com body** — ao contrário do Inventory DELETE que retorna 204 sem body.
 - **`tags`** armazenado como JSONB string (array stringificado `'["a","b"]'`) — não é sistema de FK.
@@ -98,11 +103,14 @@ dotnet run
 
 # Frontend Web (http://localhost:4200)
 cd src/HomeManager.Web
-npm install && npm start
+npm install && npm start   # prestart/prewatch criam environment.development.ts (git-ignored) a partir de environment.ts; preencher apiUrl, supabase_url, supabase_anonKey
+
+# Testes (backend) — exigem Docker (Testcontainers, postgres:17-alpine)
+dotnet test src/HomeManager.sln
 ```
 
 **Env vars produção (backend)**: `DATABASE_URL`, `SUPABASE_URL`, `PORT`
-**Env vars produção (frontend/Vercel)**: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `API_URL`
+**Env vars produção (frontend/Vercel)**: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `API_URL` (`npm run build` gera `environment.prod.ts`)
 
 ---
 

@@ -27,6 +27,9 @@ export interface InventoryItem {
   ownerId?: string;
   tags?: string[];
   listId?: string;
+  /** 'active' or 'resolved' (see POST /items/{id}/resolve and /restore). */
+  status?: string;
+  resolvedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
   owner?: any;

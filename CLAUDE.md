@@ -37,9 +37,7 @@ Aplicação de gestão doméstica. Módulos: **Pertences** (bens duráveis), **D
 
 | ID | Descrição | Impacto |
 |----|-----------|---------|
-| BUG-01 ⚠️ | `GET /api/inventory/items` retorna `PagedResponse<ItemResponse>` mas `InventoryService` (Web) espera `ItemResponse[]` — frontend Web quebrado | Alto |
 | GAP-03 | UI da Despensa (`despensa-tab.html`) mostra "Em breve" — backend 100% funcional (`PantryController`) | Alto |
-| BUG-02 | `InventoryItem` model (Web) sem `status` e `resolvedAt` | Médio |
 | GAP-04 | Web: `/tasks` e `/budget` são placeholders "Em breve" (budget existe dentro do ecrã Finance) | Médio |
 
 ---

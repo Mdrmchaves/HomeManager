@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Time.Testing;
 using Testcontainers.PostgreSql;
 
 namespace HomeManager.API.Tests.Infrastructure;
@@ -19,7 +21,29 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     private readonly PostgreSqlContainer m_postgres = new PostgreSqlBuilder("postgres:17-alpine")
         .Build();
 
+    /// <summary>Instant the fake clock starts at (and returns to on <see cref="ResetAsync"/>).</summary>
+    public static readonly DateTimeOffset DefaultNow = new(2026, 6, 15, 15, 0, 0, TimeSpan.Zero);
+
     public Seed Seed { get; private set; } = null!;
+
+    /// <summary>Replaces the API TimeProvider (a FakeTimeProvider). <c>Clock.SetUtcNow(...)</c> works in both directions; <c>Clock.Advance(...)</c> too.</summary>
+    public TestClock Clock { get; } = new(DefaultNow);
+
+    /// <summary>Fake Frankfurter behind the "frankfurter" named HttpClient.</summary>
+    public FakeRatesHandler Rates { get; } = new();
+
+    /// <summary>
+    /// Restores <see cref="Clock"/> (to <see cref="DefaultNow"/>, UTC) and <see cref="Rates"/> (no rates, no failure, no calls).
+    /// Tests of the "api" collection run serially against one shared factory, so EVERY test that touches
+    /// the clock or rates must call this first to not inherit state from the previous test.
+    /// </summary>
+    public Task ResetAsync()
+    {
+        Clock.SetLocalTimeZone(TimeZoneInfo.Utc);
+        Clock.SetUtcNow(DefaultNow);
+        Rates.Reset();
+        return Task.CompletedTask;
+    }
 
     public async Task InitializeAsync()
     {
@@ -58,6 +82,11 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseEnvironment("Testing");
         builder.ConfigureTestServices(services =>
         {
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(Clock);
+            // Primary handler of the named client; BaseAddress/Timeout from the API registration are kept.
+            services.AddHttpClient("frankfurter").ConfigurePrimaryHttpMessageHandler(() => Rates);
+
             services
                 .AddAuthentication(o =>
                 {

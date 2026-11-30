@@ -139,7 +139,7 @@ public class TaskService : ITaskService
         }
     }
 
-    private static int Rank(TaskEntity t, DateTime todayStart)
+    internal static int Rank(TaskEntity t, DateTime todayStart)
     {
         if (t.Status == "completed") return 3;
         if (t.DueDate == null) return 2;
@@ -358,7 +358,7 @@ public class TaskService : ITaskService
         }
     }
 
-    private static DateOnly FirstOccurrenceFrom(DateOnly from, string pattern, int? recurrenceDay)
+    internal static DateOnly FirstOccurrenceFrom(DateOnly from, string pattern, int? recurrenceDay)
     {
         if (pattern == "daily") return from;
 

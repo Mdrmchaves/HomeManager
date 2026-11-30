@@ -18,6 +18,9 @@ import {
 import { FinanceAccount } from '../../../../core/models/finance-account.model';
 import { FinanceTransaction } from '../../../../core/models/finance-transaction.model';
 import { TransactionFormModalComponent } from '../transaction-form-modal/transaction-form-modal';
+import {
+  PlanningTotalsInput, computeConvertedTotal, computeFaltaPagar, installmentEndMonth,
+} from '../../utils/planning-totals';
 
 const CATEGORIES: FinanceCategory[] = ['lf', 'cf', 'co', 'mt', 'pr', 'es'];
 
@@ -418,63 +421,19 @@ export class PlanningTabComponent implements OnChanges {
 
   excludedCount = computed(() => this.excludedCcIds().size + this.excludedItemIds().size);
 
-  convertedTotal = computed(() => {
-    const rates = this.financeState.rates()?.rates;
-    const target = this.displayCurrency();
-    const excludedCc = this.excludedCcIds();
-    const excludedItems = this.excludedItemIds();
-    const manualInclude = this.manualCcIncludeIds();
+  private totalsInput = computed<PlanningTotalsInput>(() => ({
+    ccAccounts: this.ccAccounts(),
+    items: this.items(),
+    rates: this.financeState.rates()?.rates,
+    target: this.displayCurrency(),
+    excludedCcIds: this.excludedCcIds(),
+    excludedItemIds: this.excludedItemIds(),
+    manualCcIncludeIds: this.manualCcIncludeIds(),
+  }));
 
-    const ccTotal = this.ccAccounts()
-      .filter(a => !excludedCc.has(a.id))
-      .reduce((sum, a) => {
-        const amount = a.currentInvoice ?? 0;
-        if (!rates) return sum + (a.currency === target ? amount : 0);
-        return sum + amount * (rates[a.currency] ?? 1) / (rates[target] ?? 1);
-      }, 0);
+  convertedTotal = computed(() => computeConvertedTotal(this.totalsInput()));
 
-    const planningTotal = this.items()
-      .filter(item => !excludedItems.has(item.id) && !(item.paidViaCC && !manualInclude.has(item.id)))
-      .reduce((sum, item) => {
-        const amount = rates
-          ? item.amount * (rates[item.currency] ?? 1) / (rates[target] ?? 1)
-          : item.currency === target ? item.amount : 0;
-        return sum + amount;
-      }, 0);
-
-    return ccTotal + planningTotal;
-  });
-
-  faltaPagar = computed(() => {
-    const rates = this.financeState.rates()?.rates;
-    const target = this.displayCurrency();
-    const excludedCc = this.excludedCcIds();
-    const excludedItems = this.excludedItemIds();
-    const manualInclude = this.manualCcIncludeIds();
-
-    const ccFalta = this.ccAccounts()
-      .filter(a => !excludedCc.has(a.id))
-      .reduce((sum, a) => {
-        const amount = a.currentInvoice ?? 0;
-        if (!rates) return sum + (a.currency === target ? amount : 0);
-        return sum + amount * (rates[a.currency] ?? 1) / (rates[target] ?? 1);
-      }, 0);
-
-    const planningFalta = this.items()
-      .filter(item =>
-        !excludedItems.has(item.id) &&
-        !item.paidThisMonth &&
-        !(item.paidViaCC && !manualInclude.has(item.id))
-      )
-      .reduce((sum, item) => {
-        const amount = rates
-          ? item.amount * (rates[item.currency] ?? 1) / (rates[target] ?? 1)
-          : item.currency === target ? item.amount : 0;
-        return sum + amount;
-      }, 0);
-
-    return ccFalta + planningFalta;
-  });
+  faltaPagar = computed(() => computeFaltaPagar(this.totalsInput()));
 
   form = this.fb.group({
     description: ['', Validators.required],
@@ -582,12 +541,7 @@ export class PlanningTabComponent implements OnChanges {
   }
 
   endMonth(item: FinancePlanningItem): string | null {
-    if (!item.totalInstallments) return null;
-    const remaining = item.totalInstallments - item.installmentsPaid;
-    if (remaining <= 0) return null;
-    const d = new Date();
-    d.setMonth(d.getMonth() + remaining);
-    return d.toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' });
+    return installmentEndMonth(item.totalInstallments, item.installmentsPaid);
   }
 
   async submit(): Promise<void> {

@@ -108,7 +108,15 @@
           "defaultConfiguration": "development"
         },
         "test": {
-          "builder": "@angular/build:unit-test"
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "coverageInclude": ["src/app/core/**/*.ts"],
+            "coverageExclude": ["src/**/*.spec.ts", "src/app/core/mock/**", "src/app/core/models/**"],
+            "coverageReporters": ["text-summary", "lcov", "cobertura"],
+            "coverageThresholds": {
+              "lines": 95
+            }
+          }
         }
       }
     }

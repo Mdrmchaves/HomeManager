@@ -376,7 +376,7 @@ public class PlanningService : IPlanningService
             UpdatedAt = m_timeProvider.GetUtcNow().UtcDateTime,
         };
 
-    private static DateOnly NextOccurrenceFrom(DateOnly from, int dayOfMonth)
+    internal static DateOnly NextOccurrenceFrom(DateOnly from, int dayOfMonth)
     {
         for (int offset = 0; offset < 2; offset++)
         {

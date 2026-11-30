@@ -29,16 +29,23 @@ jobs:
         run: dotnet build --no-restore -c Release src/HomeManager.sln
 
       # Tests use Testcontainers (postgres:17-alpine); the runner already has Docker.
-      # TODO(T5.1): add --collect:"XPlat Code Coverage" once coverlet.collector is referenced.
       - name: Test
-        run: dotnet test --no-build -c Release src/HomeManager.sln --logger "trx" --results-directory TestResults
+        run: dotnet test --no-build -c Release src/HomeManager.sln --collect:"XPlat Code Coverage" --logger "trx" --results-directory TestResults
+
+      - name: Upload API coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-coverage
+          path: TestResults/**/coverage.cobertura.xml
+          if-no-files-found: warn
 
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: api-test-results
-          path: TestResults/**
+          path: TestResults/**/*.trx
           if-no-files-found: warn
 
   web:
@@ -66,6 +73,13 @@ jobs:
       - name: Build
         run: npx ng build
 
-      # TODO(T5.1): enable once specs exist
-      # - name: Test
-      #   run: npx ng test --watch=false
+      - name: Test
+        run: npx ng test --watch=false --coverage
+
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-coverage
+          path: src/HomeManager.Web/coverage/**/cobertura-coverage.xml
+          if-no-files-found: warn

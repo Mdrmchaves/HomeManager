@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using HomeManager.API.Models;
 using HomeManager.API.Models.DTOs;
 using HomeManager.API.Models.DTOs.Requests;
@@ -12,24 +11,13 @@ namespace HomeManager.API.Controllers;
 [ApiController]
 [Route("api/pantry")]
 [Authorize]
-public class PantryController : ControllerBase
+public class PantryController : ApiControllerBase
 {
     private readonly IPantryService _pantryService;
 
     public PantryController(IPantryService pantryService)
     {
         _pantryService = pantryService;
-    }
-
-    private Guid GetUserId()
-    {
-        var userIdClaim =
-            User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value;
-
-        if (string.IsNullOrEmpty(userIdClaim))
-            throw new UnauthorizedAccessException("User ID not found in token");
-
-        return Guid.Parse(userIdClaim);
     }
 
     // GET: api/pantry/items?householdId={guid}&locationId={guid}&category={string}&status=low
@@ -76,7 +64,7 @@ public class PantryController : ControllerBase
         var response = await _pantryService.CreateItemAsync(request, GetUserId());
 
         if (!response.Success)
-            return response.Message == HouseholdScope.NotFound ? NotFound(response) : BadRequest(response);
+            return FromError(response);
 
         return CreatedAtAction(nameof(GetItem), new { id = response.Data!.Id }, response);
     }

@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using HomeManager.API.Models;
 using HomeManager.API.Models.DTOs;
 using HomeManager.API.Models.DTOs.Requests;
@@ -11,24 +10,13 @@ namespace HomeManager.API.Controllers;
 [ApiController]
 [Route("api/finance")]
 [Authorize]
-public class FinanceController : ControllerBase
+public class FinanceController : ApiControllerBase
 {
     private readonly IFinanceService m_financeService;
 
     public FinanceController(IFinanceService financeService)
     {
         m_financeService = financeService;
-    }
-
-    private Guid GetUserId()
-    {
-        var userIdClaim =
-            User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value;
-
-        if (string.IsNullOrEmpty(userIdClaim))
-            throw new UnauthorizedAccessException("User ID not found in token");
-
-        return Guid.Parse(userIdClaim);
     }
 
     // ── Accounts ─────────────────────────────────────────────────────────────
@@ -58,7 +46,7 @@ public class FinanceController : ControllerBase
     public async Task<ActionResult<ApiResponse<AccountResponse>>> UpdateAccount(Guid id, UpdateAccountRequest request)
     {
         var result = await m_financeService.UpdateAccountAsync(id, request, GetUserId());
-        if (!result.Success) return result.Message == "Access denied" ? Forbid() : NotFound(result);
+        if (!result.Success) return FromError(result, ApiErrorCode.NotFound);
         return Ok(result);
     }
 
@@ -67,7 +55,7 @@ public class FinanceController : ControllerBase
     public async Task<ActionResult<ApiResponse<bool>>> DeleteAccount(Guid id)
     {
         var result = await m_financeService.DeleteAccountAsync(id, GetUserId());
-        if (!result.Success) return result.Message == "Access denied" ? Forbid() : NotFound(result);
+        if (!result.Success) return FromError(result, ApiErrorCode.NotFound);
         return Ok(result);
     }
 
@@ -76,7 +64,7 @@ public class FinanceController : ControllerBase
     public async Task<ActionResult<ApiResponse<AccountResponse>>> RecalculateAccountBalance(Guid id)
     {
         var result = await m_financeService.RecalculateAccountBalanceAsync(id, GetUserId());
-        if (!result.Success) return result.Message == "Access denied" ? Forbid() : NotFound(result);
+        if (!result.Success) return FromError(result, ApiErrorCode.NotFound);
         return Ok(result);
     }
 
@@ -106,7 +94,7 @@ public class FinanceController : ControllerBase
     public async Task<ActionResult<ApiResponse<TransactionResponse>>> GetTransaction(Guid id)
     {
         var result = await m_financeService.GetTransactionAsync(id, GetUserId());
-        if (!result.Success) return result.Message == "Access denied" ? Forbid() : NotFound(result);
+        if (!result.Success) return FromError(result, ApiErrorCode.NotFound);
         return Ok(result);
     }
 
@@ -117,11 +105,7 @@ public class FinanceController : ControllerBase
         var result = await m_financeService.CreateTransactionAsync(request, GetUserId());
         if (!result.Success)
         {
-            if (result.Message == "Access denied") return Forbid();
-            // Referenced account/planning item outside the household → 404 (does not reveal existence)
-            if (result.Message is "Account not found" or "Destination account not found" or "Planning item not found")
-                return NotFound(result);
-            return BadRequest(result);
+            return FromError(result);
         }
         return CreatedAtAction(nameof(GetTransaction), new { id = result.Data!.Id }, result);
     }
@@ -131,7 +115,7 @@ public class FinanceController : ControllerBase
     public async Task<ActionResult<ApiResponse<TransactionResponse>>> UpdateTransaction(Guid id, UpdateTransactionRequest request)
     {
         var result = await m_financeService.UpdateTransactionAsync(id, request, GetUserId());
-        if (!result.Success) return result.Message == "Access denied" ? Forbid() : NotFound(result);
+        if (!result.Success) return FromError(result, ApiErrorCode.NotFound);
         return Ok(result);
     }
 
@@ -140,7 +124,7 @@ public class FinanceController : ControllerBase
     public async Task<ActionResult<ApiResponse<bool>>> DeleteTransaction(Guid id)
     {
         var result = await m_financeService.DeleteTransactionAsync(id, GetUserId());
-        if (!result.Success) return result.Message == "Access denied" ? Forbid() : NotFound(result);
+        if (!result.Success) return FromError(result, ApiErrorCode.NotFound);
         return Ok(result);
     }
 
@@ -209,7 +193,7 @@ public class FinanceController : ControllerBase
         [FromQuery] string month)
     {
         var result = await m_financeService.GetDashboardAsync(householdId, GetUserId(), month);
-        if (!result.Success) return result.Message == "Access denied" ? Forbid() : BadRequest(result);
+        if (!result.Success) return FromError(result);
         return Ok(result);
     }
 }

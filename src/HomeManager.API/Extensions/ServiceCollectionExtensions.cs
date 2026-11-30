@@ -19,6 +19,8 @@ public static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddApplicationServices(this IServiceCollection services)
     {
+        services.AddSingleton(TimeProvider.System);
+
         // Application Services
         services.AddScoped<IUserSyncService, UserSyncService>();
         services.AddScoped<IHouseholdService, HouseholdService>();
@@ -83,7 +85,6 @@ public static class ServiceCollectionExtensions
             .AddJwtBearer(options =>
             {
                 var issuer = $"{supabaseUrl}/auth/v1";
-                Console.WriteLine($"🔧 Configured Issuer: {issuer}");
 
                 options.Authority = issuer;
 
@@ -111,12 +112,14 @@ public static class ServiceCollectionExtensions
                 {
                     OnAuthenticationFailed = context =>
                     {
-                        Console.WriteLine($"❌ Auth failed: {context.Exception.Message}");
+                        var logger = context.HttpContext.RequestServices.GetRequiredService<ILogger<JwtBearerEvents>>();
+                        logger.LogWarning("JWT authentication failed: {Message}", context.Exception.Message);
                         return Task.CompletedTask;
                     },
                     OnTokenValidated = context =>
                     {
-                        Console.WriteLine("✅ Token validated successfully!");
+                        var logger = context.HttpContext.RequestServices.GetRequiredService<ILogger<JwtBearerEvents>>();
+                        logger.LogDebug("JWT token validated");
                         return Task.CompletedTask;
                     },
                 };

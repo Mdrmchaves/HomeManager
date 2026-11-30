@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using HomeManager.API.Data;
 using HomeManager.API.Models;
 using HomeManager.API.Models.DTOs;
@@ -12,7 +11,7 @@ namespace HomeManager.API.Controllers;
 [ApiController]
 [Route("api/users")]
 [Authorize]
-public class UsersController : ControllerBase
+public class UsersController : ApiControllerBase
 {
     private readonly ApplicationDbContext _context;
     private readonly ILogger<UsersController> _logger;
@@ -21,17 +20,6 @@ public class UsersController : ControllerBase
     {
         _context = context;
         _logger = logger;
-    }
-
-    private Guid GetUserId()
-    {
-        var userIdClaim =
-            User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value;
-
-        if (string.IsNullOrEmpty(userIdClaim))
-            throw new UnauthorizedAccessException("User ID not found in token");
-
-        return Guid.Parse(userIdClaim);
     }
 
     // GET: api/users/me

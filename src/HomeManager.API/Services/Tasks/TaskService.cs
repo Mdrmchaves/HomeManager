@@ -13,20 +13,22 @@ public class TaskService : ITaskService
 {
     private readonly ApplicationDbContext m_context;
     private readonly ILogger<TaskService> m_logger;
+    private readonly TimeProvider m_timeProvider;
 
     // Brazil/Porto Alegre = UTC-3, no daylight saving currently.
     // TODO future: move to a column on the household if users in other timezones are added.
     private static readonly TimeSpan m_householdOffset = TimeSpan.FromHours(-3);
 
-    public TaskService(ApplicationDbContext context, ILogger<TaskService> logger)
+    public TaskService(ApplicationDbContext context, ILogger<TaskService> logger, TimeProvider timeProvider)
     {
         m_context = context;
         m_logger = logger;
+        m_timeProvider = timeProvider;
     }
 
     private DateOnly TodayInHouseholdTz()
     {
-        var nowLocal = DateTime.UtcNow + m_householdOffset;
+        var nowLocal = m_timeProvider.GetUtcNow().UtcDateTime + m_householdOffset;
         return DateOnly.FromDateTime(nowLocal);
     }
 
@@ -46,7 +48,7 @@ public class TaskService : ITaskService
                 hu.HouseholdId == householdId && hu.UserId == userId
             );
             if (!hasAccess)
-                return ApiResponse<List<TaskResponse>>.ErrorResponse("Forbidden");
+                return ApiResponse<List<TaskResponse>>.ErrorResponse(ApiErrorCode.Forbidden, "Forbidden");
 
             var today = TodayInHouseholdTz();
             var dayStart = date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
@@ -204,8 +206,8 @@ public class TaskService : ITaskService
                 DueDate = dueDateValue,
                 Status = "active",
                 CreatedBy = recurrence.CreatedBy,
-                CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow,
+                CreatedAt = m_timeProvider.GetUtcNow().UtcDateTime,
+                UpdatedAt = m_timeProvider.GetUtcNow().UtcDateTime,
             });
         }
 
@@ -229,7 +231,7 @@ public class TaskService : ITaskService
             if (task == null)
             {
                 m_logger.LogWarning("Task {TaskId} not found for user {UserId}", id, userId);
-                return ApiResponse<TaskResponse>.ErrorResponse("Not found");
+                return ApiResponse<TaskResponse>.ErrorResponse(ApiErrorCode.NotFound, "Not found");
             }
 
             return ApiResponse<TaskResponse>.SuccessResponse(MapToResponse(task));
@@ -261,11 +263,11 @@ public class TaskService : ITaskService
                     "Access denied: user {UserId} attempted to create task in household {HouseholdId}",
                     userId, request.HouseholdId
                 );
-                return ApiResponse<TaskResponse>.ErrorResponse("Forbidden");
+                return ApiResponse<TaskResponse>.ErrorResponse(ApiErrorCode.Forbidden, "Forbidden");
             }
 
             if (!await m_context.IsMemberOrNullAsync(request.AssigneeId, request.HouseholdId))
-                return ApiResponse<TaskResponse>.ErrorResponse(HouseholdScope.NotFound);
+                return ApiResponse<TaskResponse>.ErrorResponse(ApiErrorCode.NotFound, HouseholdScope.NotFound);
 
             TaskEntity task;
 
@@ -286,8 +288,8 @@ public class TaskService : ITaskService
                     DueDate = normalizedDueDate,
                     Status = "active",
                     CreatedBy = userId,
-                    CreatedAt = DateTime.UtcNow,
-                    UpdatedAt = DateTime.UtcNow,
+                    CreatedAt = m_timeProvider.GetUtcNow().UtcDateTime,
+                    UpdatedAt = m_timeProvider.GetUtcNow().UtcDateTime,
                 };
 
                 m_context.Tasks.Add(task);
@@ -305,7 +307,7 @@ public class TaskService : ITaskService
                     RecurrenceDay = request.RecurrenceDay,
                     IsActive = true,
                     CreatedBy = userId,
-                    CreatedAt = DateTime.UtcNow,
+                    CreatedAt = m_timeProvider.GetUtcNow().UtcDateTime,
                 };
 
                 m_context.TaskRecurrences.Add(recurrence);
@@ -326,8 +328,8 @@ public class TaskService : ITaskService
                     DueDate = dueDate,
                     Status = "active",
                     CreatedBy = userId,
-                    CreatedAt = DateTime.UtcNow,
-                    UpdatedAt = DateTime.UtcNow,
+                    CreatedAt = m_timeProvider.GetUtcNow().UtcDateTime,
+                    UpdatedAt = m_timeProvider.GetUtcNow().UtcDateTime,
                 };
 
                 m_context.Tasks.Add(task);
@@ -407,11 +409,11 @@ public class TaskService : ITaskService
             if (task == null)
             {
                 m_logger.LogWarning("Task {TaskId} not found for user {UserId}", id, userId);
-                return ApiResponse<TaskResponse>.ErrorResponse("Not found");
+                return ApiResponse<TaskResponse>.ErrorResponse(ApiErrorCode.NotFound, "Not found");
             }
 
             if (!await m_context.IsMemberOrNullAsync(request.AssigneeId, task.HouseholdId))
-                return ApiResponse<TaskResponse>.ErrorResponse(HouseholdScope.NotFound);
+                return ApiResponse<TaskResponse>.ErrorResponse(ApiErrorCode.NotFound, HouseholdScope.NotFound);
 
             if (request.Title != null) task.Title = request.Title;
             if (request.Description != null) task.Description = request.Description;
@@ -420,7 +422,7 @@ public class TaskService : ITaskService
                 task.DueDate = null;
             else if (request.DueDate != null)
                 task.DueDate = DateOnly.FromDateTime(request.DueDate.Value).ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc);
-            task.UpdatedAt = DateTime.UtcNow;
+            task.UpdatedAt = m_timeProvider.GetUtcNow().UtcDateTime;
 
             await m_context.SaveChangesAsync();
 
@@ -450,7 +452,7 @@ public class TaskService : ITaskService
             if (task == null)
             {
                 m_logger.LogWarning("Task {TaskId} not found for user {UserId}", id, userId);
-                return ApiResponse<bool>.ErrorResponse("Not found");
+                return ApiResponse<bool>.ErrorResponse(ApiErrorCode.NotFound, "Not found");
             }
 
             m_context.Tasks.Remove(task);
@@ -483,13 +485,13 @@ public class TaskService : ITaskService
             if (task == null)
             {
                 m_logger.LogWarning("Task {TaskId} not found for user {UserId}", id, userId);
-                return ApiResponse<TaskResponse>.ErrorResponse("Not found");
+                return ApiResponse<TaskResponse>.ErrorResponse(ApiErrorCode.NotFound, "Not found");
             }
 
             task.Status = "completed";
-            task.CompletedAt = DateTime.UtcNow;
+            task.CompletedAt = m_timeProvider.GetUtcNow().UtcDateTime;
             task.CompletedBy = userId;
-            task.UpdatedAt = DateTime.UtcNow;
+            task.UpdatedAt = m_timeProvider.GetUtcNow().UtcDateTime;
 
             await m_context.SaveChangesAsync();
 
@@ -522,13 +524,13 @@ public class TaskService : ITaskService
             if (task == null)
             {
                 m_logger.LogWarning("Task {TaskId} not found for user {UserId}", id, userId);
-                return ApiResponse<TaskResponse>.ErrorResponse("Not found");
+                return ApiResponse<TaskResponse>.ErrorResponse(ApiErrorCode.NotFound, "Not found");
             }
 
             task.Status = "active";
             task.CompletedAt = null;
             task.CompletedBy = null;
-            task.UpdatedAt = DateTime.UtcNow;
+            task.UpdatedAt = m_timeProvider.GetUtcNow().UtcDateTime;
 
             await m_context.SaveChangesAsync();
 
@@ -561,11 +563,11 @@ public class TaskService : ITaskService
             if (recurrence == null)
             {
                 m_logger.LogWarning("Recurrence {RecurrenceId} not found for user {UserId}", recurrenceId, userId);
-                return ApiResponse<TaskRecurrenceResponse>.ErrorResponse("Not found");
+                return ApiResponse<TaskRecurrenceResponse>.ErrorResponse(ApiErrorCode.NotFound, "Not found");
             }
 
             if (!await m_context.IsMemberOrNullAsync(request.AssigneeId, recurrence.HouseholdId))
-                return ApiResponse<TaskRecurrenceResponse>.ErrorResponse(HouseholdScope.NotFound);
+                return ApiResponse<TaskRecurrenceResponse>.ErrorResponse(ApiErrorCode.NotFound, HouseholdScope.NotFound);
 
             if (request.AssigneeId != null) recurrence.AssigneeId = request.AssigneeId;
             if (request.IsActive.HasValue) recurrence.IsActive = request.IsActive.Value;
@@ -598,7 +600,7 @@ public class TaskService : ITaskService
             if (recurrence == null)
             {
                 m_logger.LogWarning("Recurrence {RecurrenceId} not found for user {UserId}", recurrenceId, userId);
-                return ApiResponse<bool>.ErrorResponse("Not found");
+                return ApiResponse<bool>.ErrorResponse(ApiErrorCode.NotFound, "Not found");
             }
 
             recurrence.IsActive = false;

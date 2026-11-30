@@ -13,11 +13,13 @@ public class PlanningService : IPlanningService
 {
     private readonly ILogger<PlanningService> m_logger;
     private readonly ApplicationDbContext m_context;
+    private readonly TimeProvider m_timeProvider;
 
-    public PlanningService(ILogger<PlanningService> logger, ApplicationDbContext context)
+    public PlanningService(ILogger<PlanningService> logger, ApplicationDbContext context, TimeProvider timeProvider)
     {
         m_logger = logger;
         m_context = context;
+        m_timeProvider = timeProvider;
     }
 
     private async Task<bool> HasAccessAsync(Guid householdId, Guid userId) =>
@@ -29,7 +31,7 @@ public class PlanningService : IPlanningService
         try
         {
             if (!await HasAccessAsync(householdId, userId))
-                return ApiResponse<List<PlanningItemResponse>>.ErrorResponse("Access denied");
+                return ApiResponse<List<PlanningItemResponse>>.ErrorResponse(ApiErrorCode.Forbidden, "Access denied");
 
             var items = await m_context.FinancePlanningItems
                 .Where(p => p.HouseholdId == householdId && p.IsActive)
@@ -69,7 +71,7 @@ public class PlanningService : IPlanningService
         try
         {
             if (!await HasAccessAsync(request.HouseholdId, userId))
-                return ApiResponse<PlanningItemResponse>.ErrorResponse("Access denied");
+                return ApiResponse<PlanningItemResponse>.ErrorResponse(ApiErrorCode.Forbidden, "Access denied");
 
             var item = new FinancePlanningItem
             {
@@ -84,7 +86,7 @@ public class PlanningService : IPlanningService
                 TotalInstallments = request.Type == "installment" ? request.TotalInstallments : null,
                 InstallmentsPaid = request.Type == "installment" ? request.InstallmentsPaid : 0,
                 IsActive = true,
-                CreatedAt = DateTime.UtcNow,
+                CreatedAt = m_timeProvider.GetUtcNow().UtcDateTime,
             };
 
             m_context.FinancePlanningItems.Add(item);
@@ -126,10 +128,10 @@ public class PlanningService : IPlanningService
         {
             var item = await m_context.FinancePlanningItems.FindAsync(id);
             if (item is null)
-                return ApiResponse<PlanningItemResponse>.ErrorResponse("Item not found");
+                return ApiResponse<PlanningItemResponse>.ErrorResponse(ApiErrorCode.NotFound, "Item not found");
 
             if (!await HasAccessAsync(item.HouseholdId, userId))
-                return ApiResponse<PlanningItemResponse>.ErrorResponse("Access denied");
+                return ApiResponse<PlanningItemResponse>.ErrorResponse(ApiErrorCode.Forbidden, "Access denied");
 
             string previousType = item.Type;
 
@@ -214,10 +216,10 @@ public class PlanningService : IPlanningService
         {
             var item = await m_context.FinancePlanningItems.FindAsync(id);
             if (item is null)
-                return ApiResponse<bool>.ErrorResponse("Item not found");
+                return ApiResponse<bool>.ErrorResponse(ApiErrorCode.NotFound, "Item not found");
 
             if (!await HasAccessAsync(item.HouseholdId, userId))
-                return ApiResponse<bool>.ErrorResponse("Access denied");
+                return ApiResponse<bool>.ErrorResponse(ApiErrorCode.Forbidden, "Access denied");
 
             if (item.TaskRecurrenceId.HasValue)
             {
@@ -272,11 +274,11 @@ public class PlanningService : IPlanningService
             RecurrenceDay = dayOfMonth,
             IsActive = true,
             CreatedBy = userId,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = m_timeProvider.GetUtcNow().UtcDateTime,
         };
         m_context.TaskRecurrences.Add(recurrence);
 
-        var firstDate = NextOccurrenceFrom(DateOnly.FromDateTime(DateTime.UtcNow), dayOfMonth);
+        var firstDate = NextOccurrenceFrom(DateOnly.FromDateTime(m_timeProvider.GetUtcNow().UtcDateTime), dayOfMonth);
         m_context.Tasks.Add(BuildTask(householdId, userId, recurrence.Id, title, description, firstDate));
 
         return recurrence.Id;
@@ -294,11 +296,11 @@ public class PlanningService : IPlanningService
             RecurrenceDay = dayOfMonth,
             IsActive = false,
             CreatedBy = userId,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = m_timeProvider.GetUtcNow().UtcDateTime,
         };
         m_context.TaskRecurrences.Add(recurrence);
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = DateOnly.FromDateTime(m_timeProvider.GetUtcNow().UtcDateTime);
         var cursor = NextOccurrenceFrom(today, dayOfMonth);
         for (int i = 0; i < remaining; i++)
         {
@@ -315,7 +317,7 @@ public class PlanningService : IPlanningService
         Guid recurrenceId, int remaining, int dayOfMonth, string title, string description,
         Guid userId, Guid householdId)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = DateOnly.FromDateTime(m_timeProvider.GetUtcNow().UtcDateTime);
         var todayDt = today.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
 
         // Delete all future tasks and recreate — simplest way to handle day + count changes
@@ -334,7 +336,7 @@ public class PlanningService : IPlanningService
 
     private async Task UpdateFutureTaskTitlesAsync(Guid recurrenceId, string newTitle, string newDescription)
     {
-        var todayDt = DateOnly.FromDateTime(DateTime.UtcNow).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var todayDt = DateOnly.FromDateTime(m_timeProvider.GetUtcNow().UtcDateTime).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
 
         var futureTasks = await m_context.Tasks
             .Where(t => t.RecurrenceId == recurrenceId && t.DueDate >= todayDt && t.Status == "active")
@@ -344,13 +346,13 @@ public class PlanningService : IPlanningService
         {
             t.Title = newTitle;
             t.Description = newDescription;
-            t.UpdatedAt = DateTime.UtcNow;
+            t.UpdatedAt = m_timeProvider.GetUtcNow().UtcDateTime;
         }
     }
 
     private async Task DeleteFutureTasksAsync(Guid recurrenceId)
     {
-        var todayDt = DateOnly.FromDateTime(DateTime.UtcNow).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var todayDt = DateOnly.FromDateTime(m_timeProvider.GetUtcNow().UtcDateTime).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var futureTasks = await m_context.Tasks
             .Where(t => t.RecurrenceId == recurrenceId && t.DueDate >= todayDt && t.Status == "active")
             .ToListAsync();
@@ -359,7 +361,7 @@ public class PlanningService : IPlanningService
 
     // ── Factories / utilities ─────────────────────────────────────────────────
 
-    private static TaskEntity BuildTask(Guid householdId, Guid userId, Guid recurrenceId, string title, string description, DateOnly dueDate) =>
+    private TaskEntity BuildTask(Guid householdId, Guid userId, Guid recurrenceId, string title, string description, DateOnly dueDate) =>
         new()
         {
             Id = Guid.NewGuid(),
@@ -370,8 +372,8 @@ public class PlanningService : IPlanningService
             DueDate = dueDate.ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc),
             Status = "active",
             CreatedBy = userId,
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow,
+            CreatedAt = m_timeProvider.GetUtcNow().UtcDateTime,
+            UpdatedAt = m_timeProvider.GetUtcNow().UtcDateTime,
         };
 
     private static DateOnly NextOccurrenceFrom(DateOnly from, int dayOfMonth)

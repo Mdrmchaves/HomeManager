@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using HomeManager.API.Data;
 using HomeManager.API.Models;
 using HomeManager.API.Models.DTOs.Requests;
@@ -13,7 +12,7 @@ namespace HomeManager.API.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-public class HouseholdController : ControllerBase
+public class HouseholdController : ApiControllerBase
 {
     private readonly ApplicationDbContext _context;
     private readonly IHouseholdService m_householdService;
@@ -22,17 +21,6 @@ public class HouseholdController : ControllerBase
     {
         _context = context;
         m_householdService = householdService;
-    }
-
-    private Guid GetUserId()
-    {
-        var userIdClaim =
-            User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value;
-
-        if (string.IsNullOrEmpty(userIdClaim))
-            throw new UnauthorizedAccessException("User ID not found in token");
-
-        return Guid.Parse(userIdClaim);
     }
 
     [HttpGet]

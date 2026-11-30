@@ -12,7 +12,7 @@ Aplicação de gestão doméstica. Módulos: **Pertences** (bens duráveis), **D
 
 **Clientes:**
 - **Primário**: HomeManager.Mobile (repo separado, React Native) — prioridade máxima de compatibilidade
-- **Secundário/legado**: HomeManager.Web (Angular 21, neste repo) — desactualizado desde commit `ca10465`
+- **Web**: HomeManager.Web (Angular 21, neste repo) — o Mobile é o foco actual; a app web está a ser levada à paridade de funcionalidades (ecrãs de Despensa e Tasks em curso)
 
 ---
 

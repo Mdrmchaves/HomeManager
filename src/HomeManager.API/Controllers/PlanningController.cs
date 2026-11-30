@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using HomeManager.API.Models;
 using HomeManager.API.Models.DTOs;
 using HomeManager.API.Models.DTOs.Requests;
@@ -11,24 +10,13 @@ namespace HomeManager.API.Controllers;
 [ApiController]
 [Route("api/planning")]
 [Authorize]
-public class PlanningController : ControllerBase
+public class PlanningController : ApiControllerBase
 {
     private readonly IPlanningService m_planningService;
 
     public PlanningController(IPlanningService planningService)
     {
         m_planningService = planningService;
-    }
-
-    private Guid GetUserId()
-    {
-        var userIdClaim =
-            User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value;
-
-        if (string.IsNullOrEmpty(userIdClaim))
-            throw new UnauthorizedAccessException("User ID not found in token");
-
-        return Guid.Parse(userIdClaim);
     }
 
     // GET: api/planning?householdId={guid}&month={YYYY-MM}
@@ -53,7 +41,7 @@ public class PlanningController : ControllerBase
     public async Task<ActionResult<ApiResponse<PlanningItemResponse>>> UpdateItem(Guid id, UpdatePlanningItemRequest request)
     {
         var result = await m_planningService.UpdateItemAsync(id, request, GetUserId());
-        if (!result.Success) return result.Message == "Access denied" ? Forbid() : NotFound(result);
+        if (!result.Success) return FromError(result, ApiErrorCode.NotFound);
         return Ok(result);
     }
 
@@ -62,7 +50,7 @@ public class PlanningController : ControllerBase
     public async Task<ActionResult<ApiResponse<bool>>> DeleteItem(Guid id)
     {
         var result = await m_planningService.DeleteItemAsync(id, GetUserId());
-        if (!result.Success) return result.Message == "Access denied" ? Forbid() : NotFound(result);
+        if (!result.Success) return FromError(result, ApiErrorCode.NotFound);
         return Ok(result);
     }
 }

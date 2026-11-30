@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore src/HomeManager.sln
+
+      - name: Build
+        run: dotnet build --no-restore -c Release src/HomeManager.sln
+
+      # Tests use Testcontainers (postgres:17-alpine); the runner already has Docker.
+      # TODO(T5.1): add --collect:"XPlat Code Coverage" once coverlet.collector is referenced.
+      - name: Test
+        run: dotnet test --no-build -c Release src/HomeManager.sln --logger "trx" --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-test-results
+          path: TestResults/**
+          if-no-files-found: warn
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/HomeManager.Web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/HomeManager.Web/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      # environment.prod.ts is git-ignored but required by the production fileReplacement.
+      # Without env vars, inject-env generates empty values (no secrets needed in CI).
+      - name: Generate environment.prod.ts
+        run: node scripts/inject-env.js
+
+      - name: Build
+        run: npx ng build
+
+      # TODO(T5.1): enable once specs exist
+      # - name: Test
+      #   run: npx ng test --watch=false

@@ -122,7 +122,7 @@ public class InventoryService : IInventoryService
                     userId,
                     householdId
                 );
-                return ApiResponse<List<LocationCountResponse>>.ErrorResponse("Access denied");
+                return ApiResponse<List<LocationCountResponse>>.ErrorResponse(ApiErrorCode.Forbidden, "Access denied");
             }
 
             var groups = await _context
@@ -204,7 +204,7 @@ public class InventoryService : IInventoryService
                     userId,
                     householdId
                 );
-                return ApiResponse<List<DestinationCountResponse>>.ErrorResponse("Access denied");
+                return ApiResponse<List<DestinationCountResponse>>.ErrorResponse(ApiErrorCode.Forbidden, "Access denied");
             }
 
             var groups = await _context
@@ -340,7 +340,7 @@ public class InventoryService : IInventoryService
                     id,
                     userId
                 );
-                return ApiResponse<ItemResponse>.ErrorResponse("Not found");
+                return ApiResponse<ItemResponse>.ErrorResponse(ApiErrorCode.NotFound, "Not found");
             }
 
             return ApiResponse<ItemResponse>.SuccessResponse(ItemResponse.FromEntity(item));
@@ -374,13 +374,13 @@ public class InventoryService : IInventoryService
                     userId,
                     request.HouseholdId
                 );
-                return ApiResponse<ItemResponse>.ErrorResponse("Access denied");
+                return ApiResponse<ItemResponse>.ErrorResponse(ApiErrorCode.Forbidden, "Access denied");
             }
 
             if (!await ReferencesInHouseholdAsync(
                     request.HouseholdId, userId, request.LocationId, request.CategoryId,
                     request.ListId, request.OwnerId, request.PhotoUrl, currentPhotoUrl: null))
-                return ApiResponse<ItemResponse>.ErrorResponse(HouseholdScope.NotFound);
+                return ApiResponse<ItemResponse>.ErrorResponse(ApiErrorCode.NotFound, HouseholdScope.NotFound);
 
             var item = new InventoryItem
             {
@@ -448,7 +448,7 @@ public class InventoryService : IInventoryService
             if (item == null)
             {
                 _logger.LogWarning("Item {ItemId} not found for user {UserId}", id, userId);
-                return ApiResponse<bool>.ErrorResponse("Not found");
+                return ApiResponse<bool>.ErrorResponse(ApiErrorCode.NotFound, "Not found");
             }
 
             if (!await ReferencesInHouseholdAsync(
@@ -456,7 +456,7 @@ public class InventoryService : IInventoryService
                     request.ListId, request.OwnerId, request.PhotoUrl, currentPhotoUrl: item.PhotoUrl))
             {
                 _logger.LogWarning("Item {ItemId} update rejected: reference outside household", id);
-                return ApiResponse<bool>.ErrorResponse(HouseholdScope.NotFound);
+                return ApiResponse<bool>.ErrorResponse(ApiErrorCode.NotFound, HouseholdScope.NotFound);
             }
 
             item.Name = request.Name ?? item.Name;
@@ -498,7 +498,7 @@ public class InventoryService : IInventoryService
             if (item == null)
             {
                 _logger.LogWarning("Item {ItemId} not found for user {UserId}", id, userId);
-                return ApiResponse<bool>.ErrorResponse("Not found");
+                return ApiResponse<bool>.ErrorResponse(ApiErrorCode.NotFound, "Not found");
             }
 
             _context.InventoryItems.Remove(item);
@@ -539,7 +539,7 @@ public class InventoryService : IInventoryService
             if (item == null)
             {
                 _logger.LogWarning("Item {ItemId} not found for user {UserId}", id, userId);
-                return ApiResponse<ItemResponse>.ErrorResponse("Not found");
+                return ApiResponse<ItemResponse>.ErrorResponse(ApiErrorCode.NotFound, "Not found");
             }
 
             item.Status = "resolved";
@@ -580,7 +580,7 @@ public class InventoryService : IInventoryService
             if (item == null)
             {
                 _logger.LogWarning("Item {ItemId} not found for user {UserId}", id, userId);
-                return ApiResponse<ItemResponse>.ErrorResponse("Not found");
+                return ApiResponse<ItemResponse>.ErrorResponse(ApiErrorCode.NotFound, "Not found");
             }
 
             item.Status = "active";

@@ -78,8 +78,8 @@ Thumbs.db
 .env.*.local
 
 # Angular environments
-src/environments/environment.prod.ts
-src/environments/environment.development.ts
+**/src/environments/environment.prod.ts
+**/src/environments/environment.development.ts
 
 GEMINI/
 

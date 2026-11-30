@@ -10,6 +10,9 @@ import {
   FinanceCategory,
   SUPPORTED_CURRENCIES,
 } from '../../../../core/models/finance-budget.model';
+import {
+  totalAllocated, goalPercent, goalAmount, withGoal,
+} from '../../utils/budget-allocation';
 
 @Component({
   selector: 'app-budget-tab',
@@ -103,16 +106,16 @@ export class BudgetTabComponent implements OnChanges {
   readonly currencies = SUPPORTED_CURRENCIES;
   readonly label = (cat: string) => CATEGORY_LABELS[cat as FinanceCategory] ?? cat;
 
-  totalAllocated = computed(() => Object.values(this.goals()).reduce((s, v) => s + v, 0));
-  getGoal = (cat: string) => this.goals()[cat] || 0;
-  goalAmount = (cat: string) => this.income() * this.getGoal(cat) / 100;
+  totalAllocated = computed(() => totalAllocated(this.goals()));
+  getGoal = (cat: string) => goalPercent(this.goals(), cat);
+  goalAmount = (cat: string) => goalAmount(this.income(), this.goals(), cat);
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['householdId']) this.load();
   }
 
   setGoal(cat: string, value: number): void {
-    this.goals.update(g => ({ ...g, [cat]: Math.min(100, Math.max(0, value)) }));
+    this.goals.update(g => withGoal(g, cat, value));
   }
 
   async save(): Promise<void> {

@@ -10,6 +10,7 @@ import { FinanceStateService } from '../../../../core/services/finance-state.ser
 import { FinanceTransaction, TransactionCategory } from '../../../../core/models/finance-transaction.model';
 import { FinancePlanningItem } from '../../../../core/models/finance-planning.model';
 import { FinanceRates, CATEGORY_LABELS, CATEGORY_COLORS, FinanceCategory, SUPPORTED_CURRENCIES } from '../../../../core/models/finance-budget.model';
+import { buildPlanningPrefillPatch, suggestTransferAmount } from '../../utils/transfer-conversion';
 
 const CATEGORIES: FinanceCategory[] = ['lf', 'cf', 'co', 'mt', 'pr', 'es'];
 const CATEGORY_LABEL = (cat: string) => CATEGORY_LABELS[cat as FinanceCategory] ?? cat;
@@ -352,11 +353,7 @@ export class TransactionFormModalComponent implements OnInit {
     if (!item) return;
     const current = this.form.getRawValue();
     // Only pre-fill if fields are at their defaults (not yet user-typed)
-    const patch: Record<string, unknown> = {};
-    if (!current.description) patch['description'] = item.description;
-    if (!current.amount) patch['amount'] = item.amount;
-    if (current.currency === 'BRL' || !current.currency) patch['currency'] = item.currency;
-    if (!current.category && item.category) patch['category'] = item.category;
+    const patch = buildPlanningPrefillPatch(current, item);
     if (Object.keys(patch).length > 0) this.form.patchValue(patch);
   }
 
@@ -383,19 +380,9 @@ export class TransactionFormModalComponent implements OnInit {
     const toAcc = this.accounts().find(a => a.id === toId);
     if (!fromAcc || !toAcc) return;
 
-    if (fromAcc.currency === toAcc.currency) {
-      this.form.patchValue({ toAmount: amount });
-      this.exchangeRateHint.set('');
-      return;
-    }
-
-    const r = this.rates();
-    const fromRate = r?.rates[fromAcc.currency] ?? 1;
-    const toRate = r?.rates[toAcc.currency] ?? 1;
-    const converted = Math.round((amount * fromRate) / toRate * 100) / 100;
-    this.form.patchValue({ toAmount: converted });
-    const effectiveRate = Math.round((fromRate / toRate) * 10000) / 10000;
-    this.exchangeRateHint.set(`Taxa de câmbio estimada: 1 ${fromAcc.currency} ≈ ${effectiveRate} ${toAcc.currency}`);
+    const suggestion = suggestTransferAmount(amount, fromAcc.currency, toAcc.currency, this.rates()?.rates);
+    this.form.patchValue({ toAmount: suggestion.toAmount });
+    this.exchangeRateHint.set(suggestion.hint);
   }
 
   async submit(): Promise<void> {

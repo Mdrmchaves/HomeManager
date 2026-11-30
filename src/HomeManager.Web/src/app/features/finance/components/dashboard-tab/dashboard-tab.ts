@@ -13,7 +13,9 @@ import {
   MonthlyHistoryPoint,
 } from '../../../../core/models/finance-budget.model';
 
-const MONTH_NAMES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+import {
+  computeMetrics, computeCcInvoices, computeByCategory, computeAccountBalances, computeHistoryWithWidths, formatMonthLabel,
+} from '../../utils/dashboard-metrics';
 
 @Component({
   selector: 'app-dashboard-tab',
@@ -234,91 +236,23 @@ export class DashboardTabComponent implements OnChanges {
     this.financeState.transactionsLoading() || this.financeState.accountsLoading()
   );
 
-  metrics = computed(() => {
-    const rates  = this.financeState.rates()?.rates;
-    const target = this.displayCurrency();
-    const conv = (amount: number, cur: string) => {
-      if (!rates) return cur === target ? amount : 0;
-      return amount * (rates[cur] ?? 1) / (rates[target] ?? 1);
-    };
-    let income = 0, expenses = 0;
-    for (const tx of this.financeState.transactions()) {
-      if (tx.type === 'income')  income   += conv(tx.amount, tx.currency);
-      if (tx.type === 'expense') expenses += conv(tx.amount, tx.currency);
-    }
-    return { income, expenses, flow: income - expenses };
-  });
+  metrics = computed(() =>
+    computeMetrics(this.financeState.transactions(), this.financeState.rates()?.rates, this.displayCurrency())
+  );
 
-  ccInvoices = computed(() => {
-    const rates  = this.financeState.rates()?.rates;
-    const target = this.displayCurrency();
-    const conv = (amount: number, cur: string) => {
-      if (!rates) return cur === target ? amount : 0;
-      return amount * (rates[cur] ?? 1) / (rates[target] ?? 1);
-    };
-    return this.financeState.accounts()
-      .filter(a => a.type === 'cc' && a.isActive)
-      .map(a => {
-        const inv = a.currentInvoice ?? 0;
-        const lim = a.limit ?? null;
-        return {
-          id:               a.id,
-          name:             a.name,
-          invoiceConverted: conv(inv, a.currency),
-          limitConverted:   lim !== null ? conv(lim, a.currency) : null,
-          usedPct:          lim && lim > 0 ? Math.min(100, Math.round((inv / lim) * 100)) : 0,
-          isOverLimit:      !!lim && inv > lim,
-        };
-      });
-  });
+  ccInvoices = computed(() =>
+    computeCcInvoices(this.financeState.accounts(), this.financeState.rates()?.rates, this.displayCurrency())
+  );
 
-  byCategory = computed((): [FinanceCategory, number][] => {
-    const rates  = this.financeState.rates()?.rates;
-    const target = this.displayCurrency();
-    const conv = (amount: number, cur: string) => {
-      if (!rates) return cur === target ? amount : 0;
-      return amount * (rates[cur] ?? 1) / (rates[target] ?? 1);
-    };
-    const totals: Record<string, number> = {};
-    for (const tx of this.financeState.transactions()) {
-      if (tx.type === 'expense' && tx.category) {
-        totals[tx.category] = (totals[tx.category] ?? 0) + conv(tx.amount, tx.currency);
-      }
-    }
-    return (Object.entries(totals) as [FinanceCategory, number][])
-      .filter(([, v]) => v > 0)
-      .sort((a, b) => b[1] - a[1]);
-  });
+  byCategory = computed((): [FinanceCategory, number][] =>
+    computeByCategory(this.financeState.transactions(), this.financeState.rates()?.rates, this.displayCurrency())
+  );
 
-  accountBalances = computed(() => {
-    const rates  = this.financeState.rates()?.rates;
-    const target = this.displayCurrency();
-    const conv = (amount: number, cur: string) => {
-      if (!rates) return cur === target ? amount : 0;
-      return amount * (rates[cur] ?? 1) / (rates[target] ?? 1);
-    };
-    return this.financeState.accounts()
-      .filter(a => a.isActive && a.type === 'account')
-      .map(a => ({
-        id:                a.id,
-        name:              a.name,
-        balance:           a.balance,
-        balanceConverted:  conv(a.balance, a.currency),
-      }));
-  });
+  accountBalances = computed(() =>
+    computeAccountBalances(this.financeState.accounts(), this.financeState.rates()?.rates, this.displayCurrency())
+  );
 
-  historyWithWidths = computed(() => {
-    const pts = this.history();
-    if (!pts.length) return [];
-    const max = Math.max(...pts.flatMap(h => [h.income, h.expenses]), 1);
-    return pts.map(h => ({
-      label:        this.formatMonth(h.month),
-      income:       h.income,
-      expenses:     h.expenses,
-      incomeWidth:  Math.round((h.income   / max) * 100),
-      expenseWidth: Math.round((h.expenses / max) * 100),
-    }));
-  });
+  historyWithWidths = computed(() => computeHistoryWithWidths(this.history()));
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['householdId'] || changes['month']) {
@@ -327,8 +261,7 @@ export class DashboardTabComponent implements OnChanges {
   }
 
   formatMonth(m: string): string {
-    const [y, mo] = m.split('-').map(Number);
-    return `${MONTH_NAMES[mo - 1]}/${String(y).slice(2)}`;
+    return formatMonthLabel(m);
   }
 
   private async loadHistory(): Promise<void> {

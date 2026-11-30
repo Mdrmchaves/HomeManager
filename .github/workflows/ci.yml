@@ -29,16 +29,114 @@ jobs:
         run: dotnet build --no-restore -c Release src/HomeManager.sln
 
       # Tests use Testcontainers (postgres:17-alpine); the runner already has Docker.
-      # TODO(T5.1): add --collect:"XPlat Code Coverage" once coverlet.collector is referenced.
       - name: Test
-        run: dotnet test --no-build -c Release src/HomeManager.sln --logger "trx" --results-directory TestResults
+        run: dotnet test --no-build -c Release src/HomeManager.sln --collect:"XPlat Code Coverage" --logger "trx" --results-directory TestResults
+
+      # Coverage gate for the critical API modules. Limits = measured line coverage - 5 pp, rounded down.
+      - name: Coverage gate (Services/Finance, Tasks, Authorization)
+        run: |
+          # Limits (measured line coverage - 5 pp, rounded down):
+          MIN_FINANCE=82          # Services/Finance: measured 87.58%
+          MIN_TASKS=83            # Services/Tasks: measured 88.13%
+          MIN_AUTHORIZATION=95    # Services/Authorization: measured 100.00%
+          node - TestResults "$MIN_FINANCE" "$MIN_TASKS" "$MIN_AUTHORIZATION" <<'JS'
+          // Coverage gate for the API. Args: <resultsDir> <minFinance> <minTasks> <minAuthorization>
+          // Reads every coverage.cobertura.xml under resultsDir, merges lines per file (max hits),
+          // prints a per-folder table and exits 1 if a gated folder is below its minimum.
+          const fs = require('fs');
+          const path = require('path');
+
+          const [dir, minFinance, minTasks, minAuth] = process.argv.slice(2);
+          const gates = [
+            { name: 'Services/Finance', re: /(^|\/)Services\/Finance\//, min: Number(minFinance) },
+            { name: 'Services/Tasks', re: /(^|\/)Services\/Tasks\//, min: Number(minTasks) },
+            { name: 'Services/Authorization', re: /(^|\/)Services\/Authorization\//, min: Number(minAuth) },
+          ];
+          const info = [
+            { name: 'Services/ (total)', re: /(^|\/)Services\//, plan: null },
+            { name: 'API (total, sem Migrations)', re: /^/, plan: 60 },
+          ];
+
+          const files = new Map();
+          const xmls = fs.readdirSync(dir, { recursive: true })
+            .map(String)
+            .filter((p) => path.basename(p) === 'coverage.cobertura.xml');
+          if (xmls.length === 0) {
+            console.error(`Nenhum coverage.cobertura.xml em ${dir}`);
+            process.exit(1);
+          }
+          const classRe = /<class\b[^>]*\bfilename="([^"]+)"[^>]*>([\s\S]*?)<\/class>/g;
+          const lineRe = /<line\b[^>]*\bnumber="(\d+)"[^>]*\bhits="(\d+)"/g;
+          for (const x of xmls) {
+            const xml = fs.readFileSync(path.join(dir, x), 'utf8');
+            let m;
+            while ((m = classRe.exec(xml))) {
+              const fn = m[1].split('\\').join('/');
+              if (!files.has(fn)) files.set(fn, new Map());
+              const lines = files.get(fn);
+              let l;
+              lineRe.lastIndex = 0;
+              while ((l = lineRe.exec(m[2]))) {
+                const n = Number(l[1]), h = Number(l[2]);
+                lines.set(n, Math.max(lines.get(n) || 0, h));
+              }
+            }
+          }
+
+          const measure = (re) => {
+            let tot = 0, cov = 0, nf = 0;
+            for (const [fn, lines] of files) {
+              if (fn.includes('/Data/Migrations/') || fn.startsWith('Data/Migrations/')) continue;
+              if (!re.test(fn)) continue;
+              nf++;
+              for (const h of lines.values()) { tot++; if (h > 0) cov++; }
+            }
+            return { nf, tot, pct: tot ? (100 * cov) / tot : 0 };
+          };
+
+          const rows = [];
+          let failed = false;
+          for (const g of gates) {
+            const r = measure(g.re);
+            const ok = r.tot > 0 && r.pct >= g.min;
+            if (!ok) failed = true;
+            rows.push({ name: g.name, r, target: g.min, status: r.tot === 0 ? 'SEM LINHAS' : ok ? 'OK' : 'ABAIXO DO LIMITE' });
+          }
+          for (const g of info) {
+            const r = measure(g.re);
+            rows.push({ name: g.name, r, target: g.plan, status: 'informativo (nao gate)' });
+          }
+
+          console.log('Cobertura de linhas (backend, sem Data/Migrations)');
+          console.log(`${'Pasta'.padEnd(30)} ${'Arquivos'.padStart(8)} ${'Linhas'.padStart(7)} ${'% linhas'.padStart(9)} ${'Limite'.padStart(7)}  Status`);
+          for (const row of rows) {
+            console.log(
+              `${row.name.padEnd(30)} ${String(row.r.nf).padStart(8)} ${String(row.r.tot).padStart(7)} ` +
+              `${(row.r.pct.toFixed(2) + '%').padStart(9)} ${(row.target == null ? '-' : row.target + '%').padStart(7)}  ${row.status}`
+            );
+          }
+
+          if (failed) {
+            console.error('Gate de cobertura do backend FALHOU: abaixo do limite nas pastas criticas.');
+            process.exit(1);
+          }
+          console.log('Gate de cobertura do backend OK.');
+          JS
+
+      - name: Upload API coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-coverage
+          path: TestResults/**/coverage.cobertura.xml
+          if-no-files-found: warn
 
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: api-test-results
-          path: TestResults/**
+          path: TestResults/**/*.trx
           if-no-files-found: warn
 
   web:
@@ -60,12 +158,19 @@ jobs:
 
       # environment.prod.ts is git-ignored but required by the production fileReplacement.
       # Without env vars, inject-env generates empty values (no secrets needed in CI).
-      - name: Generate environment.prod.ts
-        run: node scripts/inject-env.js
+      - name: Generate environment files
+        run: node scripts/inject-env.js && node scripts/ensure-dev-env.js
 
       - name: Build
         run: npx ng build
 
-      # TODO(T5.1): enable once specs exist
-      # - name: Test
-      #   run: npx ng test --watch=false
+      - name: Test
+        run: npx ng test --watch=false --coverage
+
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-coverage
+          path: src/HomeManager.Web/coverage/**/cobertura-coverage.xml
+          if-no-files-found: warn

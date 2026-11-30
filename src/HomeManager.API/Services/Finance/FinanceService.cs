@@ -39,7 +39,7 @@ public class FinanceService : IFinanceService
         await m_context.HouseholdUsers
             .AnyAsync(hu => hu.HouseholdId == householdId && hu.UserId == userId);
 
-    private static string CalcRefMonth(DateOnly date, FinanceAccount? account)
+    internal static string CalcRefMonth(DateOnly date, FinanceAccount? account)
     {
         if (account is null || account.Type != "cc" || account.CloseDay is null)
             return $"{date.Year:D4}-{date.Month:D2}";
@@ -70,7 +70,7 @@ public class FinanceService : IFinanceService
         }
     }
 
-    private static decimal ToBase(decimal amount, string currency, Dictionary<string, decimal> rates)
+    internal static decimal ToBase(decimal amount, string currency, Dictionary<string, decimal> rates)
     {
         var rate = rates.TryGetValue(currency, out var r) ? r : 1m;
         return rate == 0 ? amount : amount * rate;
@@ -1177,7 +1177,7 @@ public class FinanceService : IFinanceService
         }
     }
 
-    private static DateOnly NextMonthlyOccurrence(DateOnly today, int dayOfMonth)
+    internal static DateOnly NextMonthlyOccurrence(DateOnly today, int dayOfMonth)
     {
         for (int offset = 0; offset < 2; offset++)
         {

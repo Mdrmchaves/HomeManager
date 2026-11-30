@@ -9,6 +9,7 @@
     "build": "ng build",
     "prewatch": "node scripts/ensure-dev-env.js",
     "watch": "ng build --watch --configuration development",
+    "pretest": "node scripts/ensure-dev-env.js",
     "test": "ng test"
   },
   "prettier": {

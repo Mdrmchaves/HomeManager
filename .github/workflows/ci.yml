@@ -67,8 +67,8 @@ jobs:
 
       # environment.prod.ts is git-ignored but required by the production fileReplacement.
       # Without env vars, inject-env generates empty values (no secrets needed in CI).
-      - name: Generate environment.prod.ts
-        run: node scripts/inject-env.js
+      - name: Generate environment files
+        run: node scripts/inject-env.js && node scripts/ensure-dev-env.js
 
       - name: Build
         run: npx ng build

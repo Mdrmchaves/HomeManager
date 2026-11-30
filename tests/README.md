@@ -20,3 +20,8 @@ Projeto: `tests/HomeManager.API.Tests` (xUnit). Integração exige Docker (Testc
 dotnet test src/HomeManager.sln
 dotnet test src/HomeManager.sln --collect:"XPlat Code Coverage"   # gera coverage.cobertura.xml
 ```
+
+## Cobertura e gate
+O CI mede a cobertura de linhas e falha se `Services/Finance`, `Services/Tasks` ou `Services/Authorization` ficarem abaixo do mínimo (medido − 5 pontos, arredondado para baixo; os limites estão no topo do passo "Coverage gate" em `.github/workflows/ci.yml`). No Web, o `thresholds` do `angular.json` exige o mesmo para `src/app/core` (sem `mock` e `models`). Ao escrever testes novos, não baixe esses números: se a cobertura cair, o PR quebra.
+
+**Convenção `// BUG?`**: quando um teste revela um comportamento que parece errado, ele descreve o comportamento atual e recebe o comentário `// BUG?: descrição`. Não corrija o código dentro do PR de testes. Os `// BUG?` são listados no relatório da etapa, com a decisão de corrigir em PR separado ou aceitar.

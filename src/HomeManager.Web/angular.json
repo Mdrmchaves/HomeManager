@@ -110,9 +110,12 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
-            "coverageInclude": ["src/app/**/*.ts"],
-            "coverageExclude": ["src/**/*.spec.ts"],
-            "coverageReporters": ["text-summary", "lcov", "cobertura"]
+            "coverageInclude": ["src/app/core/**/*.ts"],
+            "coverageExclude": ["src/**/*.spec.ts", "src/app/core/mock/**", "src/app/core/models/**"],
+            "coverageReporters": ["text-summary", "lcov", "cobertura"],
+            "coverageThresholds": {
+              "lines": 95
+            }
           }
         }
       }

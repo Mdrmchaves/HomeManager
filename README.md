@@ -93,14 +93,13 @@ values go: `apiUrl` (for example `http://localhost:8080`), `supabase_url` and
 `environment.prod.ts` from the `API_URL`, `SUPABASE_URL` and `SUPABASE_ANON_KEY`
 environment variables.
 
-### Tests
+## Testing
 
-```bash
-dotnet test src/HomeManager.sln   # needs Docker running
-```
-
-The tests start a throwaway PostgreSQL container (`postgres:17-alpine`) through
-Testcontainers and refuse to run against a non-local database host.
+- **API** (`tests/HomeManager.API.Tests`, xUnit): 352 unit and integration tests against a real PostgreSQL 17 container (Testcontainers, refuses non-local database hosts). Covers tenant isolation and IDOR checks, billing cycles, FX conversion, recurrences and planning.
+- **Web** (`ng test`, Vitest): 266 specs for core services, the finance store, finance calculations and key components.
+- **Measured line coverage:** API `Services/Finance` 87.6%, `Services/Tasks` 88.1%, `Services/Authorization` 100%, whole API 75.8% (generated migrations excluded); Web `src/app/core` 100%.
+- **Run:** `dotnet test src/HomeManager.sln` (Docker must be running) and `cd src/HomeManager.Web && npx ng test --watch=false --coverage`.
+- **CI gate:** the pipeline fails if `Services/Finance` drops below 82%, `Services/Tasks` below 83%, `Services/Authorization` below 95%, or Web `src/app/core` line coverage below 95%. Limits are the measured value minus 5 points, rounded down.
 
 ## Status
 

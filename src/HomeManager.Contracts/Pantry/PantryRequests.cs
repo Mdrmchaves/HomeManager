@@ -60,6 +60,8 @@ public sealed record UpdateLotRequest
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Optional<Guid?> LocationId { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Optional<string> Brand { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Optional<string> PackageType { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Optional<decimal?> PackageContent { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Optional<QuantityUnit?> PackageContentUnit { get; init; }
     public string? Reason { get; init; }
 }
 

@@ -33,24 +33,26 @@ jobs:
         run: dotnet test --no-build -c Release src/HomeManager.sln --collect:"XPlat Code Coverage" --logger "trx" --results-directory TestResults
 
       # Coverage gate for the critical API modules. Limits = measured line coverage - 5 pp, rounded down.
-      - name: Coverage gate (Services/Finance, Tasks, Authorization)
+      - name: Coverage gate (Services/Finance, Tasks, Authorization, Pantry)
         run: |
           # Limits (measured line coverage - 5 pp, rounded down):
           MIN_FINANCE=82          # Services/Finance: measured 87.58%
           MIN_TASKS=83            # Services/Tasks: measured 88.13%
           MIN_AUTHORIZATION=95    # Services/Authorization: measured 100.00%
-          node - TestResults "$MIN_FINANCE" "$MIN_TASKS" "$MIN_AUTHORIZATION" <<'JS'
-          // Coverage gate for the API. Args: <resultsDir> <minFinance> <minTasks> <minAuthorization>
+          MIN_PANTRY=94           # Services/Pantry: measured 99.14%
+          node - TestResults "$MIN_FINANCE" "$MIN_TASKS" "$MIN_AUTHORIZATION" "$MIN_PANTRY" <<'JS'
+          // Coverage gate for the API. Args: <resultsDir> <minFinance> <minTasks> <minAuthorization> <minPantry>
           // Reads every coverage.cobertura.xml under resultsDir, merges lines per file (max hits),
           // prints a per-folder table and exits 1 if a gated folder is below its minimum.
           const fs = require('fs');
           const path = require('path');
 
-          const [dir, minFinance, minTasks, minAuth] = process.argv.slice(2);
+          const [dir, minFinance, minTasks, minAuth, minPantry] = process.argv.slice(2);
           const gates = [
             { name: 'Services/Finance', re: /(^|\/)Services\/Finance\//, min: Number(minFinance) },
             { name: 'Services/Tasks', re: /(^|\/)Services\/Tasks\//, min: Number(minTasks) },
             { name: 'Services/Authorization', re: /(^|\/)Services\/Authorization\//, min: Number(minAuth) },
+            { name: 'Services/Pantry', re: /(^|\/)Services\/Pantry\//, min: Number(minPantry) },
           ];
           const info = [
             { name: 'Services/ (total)', re: /(^|\/)Services\//, plan: null },

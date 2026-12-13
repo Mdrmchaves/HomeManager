@@ -22,7 +22,8 @@ across one or more households with multiple members. This repository contains th
 | Household settings: rename, default currency, delete | ✅ | — | ✅ |
 | Belongings: items with locations, categories and photos | ✅ | ✅ | ✅ |
 | Belongings: resolve / restore items (history) | ✅ | — | ✅ |
-| Pantry (consumables) | ✅ | 🚧 | 🚧 |
+| Pantry: products, stock lots with expiry, purchases, shopping list, undo | ✅ | 🚧 | 🚧 |
+| Pantry: household API keys for agents | ✅ | — | — |
 | Finance: accounts, credit cards with billing cycles, transactions, transfers, installments, budget, planning, exchange rates | ✅ | ✅ | ✅ |
 | Finance: bulk import of transactions and accounts (JSON) | ✅ | ✅ | — |
 | Tasks: CRUD, complete / reopen, recurrence, assignees | ✅ | 🚧 | ✅ |
@@ -37,8 +38,8 @@ inside the Finance screen. The Web dashboard timeline widget still uses mock dat
 ## Tech stack
 
 - **API:** .NET 10, ASP.NET Core, EF Core 9 + Npgsql 9.0.4 (pinned), FluentValidation, Serilog. Hosted on Render.
-- **Database:** PostgreSQL on Supabase, split into `shared`, `inventory`, `finance` and `tasks` schemas.
-- **Auth:** Supabase Auth. The API validates Supabase JWTs (issuer discovery plus the `authenticated` audience).
+- **Database:** PostgreSQL on Supabase, split into `shared`, `inventory`, `pantry`, `finance` and `tasks` schemas.
+- **Auth:** Supabase Auth. The API validates Supabase JWTs (issuer discovery plus the `authenticated` audience). Agents use a household API key that only works on the pantry endpoints.
 - **Storage:** Supabase Storage (`item-photos` bucket, first path segment is the household id).
 - **Web:** Angular 21 (standalone components, Signals), Tailwind CSS v4. Deployed on Vercel.
 - **Exchange rates:** [Frankfurter API](https://frankfurter.dev), called by the API.
@@ -54,6 +55,8 @@ inside the Finance screen. The Web dashboard timeline widget still uses mock dat
   cover cross-household (IDOR) access.
 - **Defense in depth:** the SQL scripts in [`supabase/sql/`](supabase/sql) enable
   row-level security and scope storage policies per household.
+- **Pantry ledger:** stock is an append-only list of movements, so any operation can be undone. Writes are
+  idempotent and serialized per household. Routes and rules are in [`docs/pantry-contract.md`](docs/pantry-contract.md) (in Portuguese).
 - **User sync:** a middleware mirrors the authenticated Supabase user into the local
   `users` table (cached in memory).
 - **Frontend state:** finance data lives in a signal-based store (`FinanceStateService`)
@@ -95,11 +98,11 @@ environment variables.
 
 ## Testing
 
-- **API** (`tests/HomeManager.API.Tests`, xUnit): 352 unit and integration tests against a real PostgreSQL 17 container (Testcontainers, refuses non-local database hosts). Covers tenant isolation and IDOR checks, billing cycles, FX conversion, recurrences and planning.
+- **API** (`tests/HomeManager.API.Tests`, xUnit): 432 unit and integration tests against a real PostgreSQL 17 container (Testcontainers, refuses non-local database hosts). Covers tenant isolation and IDOR checks, billing cycles, FX conversion, recurrences, planning, and the pantry ledger with its idempotency and concurrency rules.
 - **Web** (`ng test`, Vitest): 266 specs for core services, the finance store, finance calculations and key components.
-- **Measured line coverage:** API `Services/Finance` 87.6%, `Services/Tasks` 88.1%, `Services/Authorization` 100%, whole API 75.8% (generated migrations excluded); Web `src/app/core` 100%, whole web app 50.6% (feature components are covered selectively; their calculations live in tested pure functions).
+- **Measured line coverage:** API `Services/Finance` 87.6%, `Services/Tasks` 88.1%, `Services/Authorization` 100%, `Services/Pantry` 99.1%, whole API 84.1% (generated migrations excluded); Web `src/app/core` 100%, whole web app 50.6% (feature components are covered selectively; their calculations live in tested pure functions).
 - **Run:** `dotnet test src/HomeManager.sln` (Docker must be running) and `cd src/HomeManager.Web && npx ng test --watch=false --coverage`.
-- **CI gate:** the pipeline fails if `Services/Finance` drops below 82%, `Services/Tasks` below 83%, `Services/Authorization` below 95%, or Web `src/app/core` line coverage below 95%. Limits are the measured value minus 5 points, rounded down.
+- **CI gate:** the pipeline fails if `Services/Finance` drops below 82%, `Services/Tasks` below 83%, `Services/Authorization` below 95%, `Services/Pantry` below 94%, or Web `src/app/core` line coverage below 95%. Limits are the measured value minus 5 points, rounded down.
 
 ## Status
 

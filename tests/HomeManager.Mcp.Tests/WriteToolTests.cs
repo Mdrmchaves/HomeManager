@@ -40,7 +40,7 @@ public class WriteToolTests
         // One lookup serves every name of the call.
         Assert.Equal(2, api.Requests.Count);
         Assert.Contains($"operationId {OperationId}", text);
-        Assert.Contains("- \"Sorvete\": validade, local onde foi guardado", text);
+        Assert.Contains("numa só mensagem, não um por um:\n- \"Sorvete\": validade, local onde foi guardado", text);
     }
 
     [Fact]
@@ -85,6 +85,8 @@ public class WriteToolTests
     [InlineData("""{"quantity":3}""", """{"quantity":3}""")]
     [InlineData("""{"quantity":0,"reason":"contagem"}""", """{"quantity":0,"reason":"contagem"}""")]
     [InlineData("""{"expiresOn":"2026-12-20","brand":null}""", """{"expiresOn":"2026-12-20"}""")]
+    [InlineData("""{"packageContent":1.5,"packageContentUnit":"l"}""", """{"packageContent":1.5,"packageContentUnit":"l"}""")]
+    [InlineData("""{"clear":["packageContent"]}""", """{"packageContent":null}""")]
     [InlineData("""{"brand":"Itambe","clear":["expiresOn","location"]}""", """{"expiresOn":null,"locationId":null,"brand":"Itambe"}""")]
     public async Task Correct_lot_omits_absent_fields_and_sends_null_only_to_clear(string arguments, string expectedBody)
     {

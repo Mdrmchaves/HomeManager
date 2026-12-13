@@ -12,21 +12,20 @@ internal sealed class ProductTools(PantryApiClient api)
 {
     [McpServerTool(Name = "pantry_find_products", Title = "Buscar produtos", ReadOnly = true, Destructive = false, OpenWorld = false)]
     [Description("""
-        Find pantry products by name and see how much is left of each. Returns the productId that the other product tools need.
-        Use it for "tem leite?" or "quanto tem de arroz?", and ALWAYS before a write, to get ids and avoid creating a product that already exists.
-        Search several products in one call, one query per product. It also matches the original text of past receipts.
-        Without queries it lists the whole pantry, which can be filtered by category, location or level ("o que tem no freezer?").
-        Do not use it for "o que está faltando?" or "o que vai vencer?": that is pantry_get_alerts.
-        Next: if several products match, ask the person which one. For lots and expiry dates, call pantry_get_product.
+        Find products by name and see how much is left. Returns the productId other tools need.
+        Use it for "tem leite?" or "quanto tem de arroz?", and ALWAYS before a write, to avoid creating a product that already exists.
+        Search several products in one call. It also matches the text of past receipts. Without queries it lists the pantry, with optional filters ("o que tem no freezer?").
+        Not for "o que está faltando?" or "o que vai vencer?": that is pantry_get_alerts.
+        Next: if several match, ask the person which one. For lots and expiry dates, pantry_get_product.
         """)]
     public async Task<string> FindProducts(
-        [Description("One short product name per item, e.g. [\"leite\", \"maionese\"]. Use the generic name, without brand or size. Omit to list the pantry.")]
+        [Description("One generic name per product, without brand or size, e.g. [\"leite\", \"maionese\"]. Omit to list the pantry.")]
         string[]? queries = null,
-        [Description("Only when listing without queries: category name, e.g. \"Laticínios\".")]
+        [Description("Filter, only without queries: category name, e.g. \"Laticínios\".")]
         string? category = null,
-        [Description("Only when listing without queries: storage place name, e.g. \"Geladeira\".")]
+        [Description("Filter, only without queries: storage place name, e.g. \"Geladeira\".")]
         string? location = null,
-        [Description("Only when listing without queries: ok, low (below the minimum) or out (none left).")]
+        [Description("Filter, only without queries: low is below the minimum, out is none left.")]
         StockLevel? level = null,
         CancellationToken ct = default)
     {
@@ -53,13 +52,12 @@ internal sealed class ProductTools(PantryApiClient api)
 
     [McpServerTool(Name = "pantry_get_product", Title = "Ver produto", ReadOnly = true, Destructive = false, OpenWorld = false)]
     [Description("""
-        Show one product in detail: each lot (brand, package, expiry date, storage place, what is left) and the latest movements.
-        Use it when the total is not enough: "qual leite vence primeiro?", "onde está a farinha?", "quem usou o café?", or to get a lotId or the operationId of a past change.
-        Do not use it just to check whether something is in stock: pantry_find_products already answers that.
-        Next: lotId goes to pantry_consume, pantry_discard or pantry_correct_lot; operationId goes to pantry_undo.
+        Show one product's lots (brand, size, expiry date, place, what is left) and latest movements.
+        Use it for "qual leite vence primeiro?", "onde está a farinha?", "quem usou o café?", or to get a lotId or the operationId of a past change.
+        Not for just checking whether something is in stock: pantry_find_products already answers that.
         """)]
     public async Task<string> GetProduct(
-        [Description("productId returned by pantry_find_products.")] Guid productId,
+        [Description(Describe.ProductId)] Guid productId,
         CancellationToken ct = default)
     {
         var product = await api.GetAsync<ProductDetail>($"products/{productId}", ct);
@@ -69,7 +67,7 @@ internal sealed class ProductTools(PantryApiClient api)
             text += $"\nObservações: {PtText.Quote(notes)}";
         text += "\n\n" + (product.Lots.Count == 0
             ? "Nenhum lote com estoque."
-            : PtText.List("Lotes:", product.Lots.Select(lot => PtText.Lot(lot, product.Summary.ContentUnit))));
+            : PtText.List("Lotes:", product.Lots.Select(PtText.Lot)));
         if (product.RecentMovements.Count > 0)
             text += "\n\n" + PtText.List("Últimas movimentações:", product.RecentMovements.Select(PtText.Movement));
         return text;
@@ -77,10 +75,10 @@ internal sealed class ProductTools(PantryApiClient api)
 
     [McpServerTool(Name = "pantry_get_alerts", Title = "Ver alertas", ReadOnly = true, Destructive = false, OpenWorld = false)]
     [Description("""
-        Show what needs attention: products that ran out, products below their minimum, and lots that expired or are about to.
+        Show products that ran out or are below their minimum, and lots that expired or are about to.
         Use it for "o que está acabando?", "tem alguma coisa vencendo?", or a daily summary.
-        Do not use it for "o que preciso comprar?": shopping_list_get also has what people asked for.
-        Next: offer to put missing products on the list (shopping_list_add) or, for expired lots, ask whether they were thrown away (pantry_discard).
+        Not for "o que preciso comprar?": shopping_list_get also has what people asked for.
+        Next: offer shopping_list_add for what is missing; for expired lots, ask whether they were thrown away (pantry_discard).
         """)]
     public async Task<string> GetAlerts(
         [Description("How many days ahead counts as about to expire.")] int expiringWithinDays = 7,
@@ -98,22 +96,21 @@ internal sealed class ProductTools(PantryApiClient api)
 
     [McpServerTool(Name = "pantry_update_product", Title = "Alterar produto", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description($"""
-        Change a product's settings: minimum stock, name, category, default storage place or notes.
+        Change a product's minimum stock, name, category, default storage place or notes.
         Use it for "quero ter sempre 2 leites em casa" (minimum), "muda o nome para...", "farinha fica no armário" (default place).
-        Do not use it to change how much there is or an expiry date: those belong to a lot (pantry_correct_lot).
+        Not for how much there is, package size or expiry date: those belong to a lot (pantry_correct_lot).
         {Describe.ConfirmFirst}
-        Before: pantry_find_products. Pass only what changes; everything else stays as it is.
-        Next: pantry_undo does not cover this. To go back, call it again with the old values.
+        Pass only what changes. pantry_undo does not cover this: to go back, call it again with the old values.
         """)]
     public async Task<string> UpdateProduct(
         [Description(Describe.ProductId)] Guid productId,
-        [Description("New name, generic and without brand or size.")] string? name = null,
-        [Description("Minimum to keep at home; below it, the product is suggested on the shopping list. Requires minUnit.")] decimal? minQuantity = null,
-        [Description("Unit of minQuantity: package to count packages; g, kg, ml, l or un to measure content. Requires minQuantity.")] QuantityUnit? minUnit = null,
-        [Description("Category name, e.g. \"Laticínios\". An unknown name returns the valid ones.")] string? category = null,
-        [Description("Where this product is usually stored, e.g. \"Geladeira\". Used for new lots; existing lots do not move.")] string? defaultLocation = null,
-        [Description("Free notes about the product. Replaces the current notes.")] string? notes = null,
-        [Description("Fields to erase, e.g. [\"minimum\"] to stop tracking a minimum. Passing null to a field does not erase it.")] ProductField[]? clear = null,
+        [Description("New generic name, without brand or size.")] string? name = null,
+        [Description("Below it, the product is suggested on the shopping list. Requires minUnit.")] decimal? minQuantity = null,
+        [Description("package counts packages; the others measure content.")] QuantityUnit? minUnit = null,
+        [Description("Category name, e.g. \"Laticínios\".")] string? category = null,
+        [Description("Usual storage place, e.g. \"Geladeira\". Applies to new lots; existing ones do not move.")] string? defaultLocation = null,
+        [Description("Replaces the current notes.")] string? notes = null,
+        [Description("Fields to erase, e.g. [\"minimum\"]. Passing null does not erase.")] ProductField[]? clear = null,
         CancellationToken ct = default)
     {
         var lookups = new Lookups(api, ct);

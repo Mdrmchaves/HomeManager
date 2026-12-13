@@ -35,7 +35,7 @@ public class ToolListTests
             var tool = tools[expected.Key];
             Assert.False(tool.Annotations!.ReadOnlyHint);
             Assert.Equal(expected.Value, (tool.Annotations.DestructiveHint, tool.Annotations.IdempotentHint));
-            Assert.Contains("only after they confirm", tool.Description);
+            Assert.Contains("call only after they confirm", tool.Description);
         });
     }
 
@@ -55,10 +55,21 @@ public class ToolListTests
         var tools = (await mcp.Client.ListToolsAsync()).ToDictionary(tool => tool.Name, tool => tool.JsonSchema);
 
         Assert.Equal(["package", "g", "kg", "ml", "l", "un"], EnumOf(tools["pantry_consume"].GetProperty("properties").GetProperty("unit")));
-        Assert.Equal(["expiresOn", "location", "brand", "packageType"],
+        Assert.Equal(["packageContent", "expiresOn", "location", "brand", "packageType"],
             EnumOf(tools["pantry_correct_lot"].GetProperty("properties").GetProperty("clear").GetProperty("items")));
 
         static IEnumerable<string?> EnumOf(JsonElement schema) => schema.GetProperty("enum").EnumerateArray().Select(value => value.GetString());
+    }
+
+    [Fact]
+    public async Task Optional_parameters_are_not_required_and_have_a_single_type()
+    {
+        await using var mcp = await McpHarness.StartAsync(new FakeApi());
+        var tools = (await mcp.Client.ListToolsAsync()).ToDictionary(tool => tool.Name, tool => tool.JsonSchema);
+
+        Assert.Equal(["purchasedOn", "lines"], tools["pantry_register_purchase"].GetProperty("required").EnumerateArray().Select(name => name.GetString()));
+        Assert.All(tools, tool => Assert.DoesNotContain("\"null\"", tool.Value.GetRawText()));
+        Assert.All(tools, tool => Assert.DoesNotContain("\"type\":[", tool.Value.GetRawText()));
     }
 
     private static void AssertDescribed(string path, JsonElement schema)

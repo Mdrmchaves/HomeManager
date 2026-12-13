@@ -19,17 +19,17 @@ internal static class Samples
         DairyId, "Laticínios");
 
     public static readonly LotResponse MilkLot = new(
-        LotId, ProductId, 1.5m, "caixa", 1000, "Itambé", null, new DateOnly(2026, 12, 20), ExpiryStatus.ExpiringSoon,
+        LotId, ProductId, 1.5m, "caixa", 1000, ContentUnit.Ml, "Itambé", null, new DateOnly(2026, 12, 20), ExpiryStatus.ExpiringSoon,
         FridgeId, "Geladeira", LotStatus.Active, new DateOnly(2026, 12, 1), PurchaseId: null);
 
     public static readonly ShoppingItemResponse ListItem = new(
-        ItemId, ProductId, "Leite", 2, QuantityUnit.Package, new ToMinimum(2, 1000, null), "desnatado",
+        ItemId, ProductId, "Leite", 2, QuantityUnit.Package, new ToMinimum(2, 1000, null), ContentUnit.Ml, "desnatado",
         ShoppingItemStatus.Open, ChangeSource.Agent, DateTime.UnixEpoch);
 
     public static readonly PurchaseDetail Purchase = new(
         new PurchaseSummary(Guid.NewGuid(), OperationId, new DateOnly(2026, 12, 13), "Skimo", 27.9m, "BRL", 1, ChangeSource.Agent, Voided: false),
         [
-            new PurchaseLineResponse(Guid.NewGuid(), ProductId, "Sorvete", "SORV CREME 2L", 1, "pote", 2000, "Kibon", 27.9m, 27.9m, LotId, ["expiresOn", "locationId"]),
+            new PurchaseLineResponse(Guid.NewGuid(), ProductId, "Sorvete", "SORV CREME 2L", 1, "pote", 2000, ContentUnit.Ml, "Kibon", 27.9m, 27.9m, LotId, ["expiresOn", "locationId"]),
         ]);
 
     public static readonly PantryLookups Lookups = new([new(DairyId, "Laticínios")], [new(FridgeId, "Geladeira")]);

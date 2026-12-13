@@ -101,6 +101,7 @@ public class ReadToolTests
 
         Assert.Equal("?expiringWithinDays=10", api.Request.Query);
         Assert.Contains("Vencem em até 10 dias:\n- \"Leite\"", text);
+        Assert.Contains("1000 ml por embalagem", text);
         Assert.Contains("Abaixo do mínimo:\n- \"Leite\"", text);
         Assert.DoesNotContain("Acabaram", text);
     }
@@ -113,7 +114,7 @@ public class ReadToolTests
 
         var (_, text) = await mcp.CallAsync("shopping_list_get");
 
-        Assert.Contains($"- \"Leite\" (itemId {ItemId}, productId {ProductId}) | pedido: 2 embalagens | 2 embalagens de 1000 para o mínimo | nota: \"desnatado\"", text);
+        Assert.Contains($"- \"Leite\" (itemId {ItemId}, productId {ProductId}) | pedido: 2 embalagens | 2 embalagens de 1000 ml para o mínimo | nota: \"desnatado\"", text);
         Assert.Contains("Sugestões", text);
     }
 
@@ -128,6 +129,7 @@ public class ReadToolTests
 
         Assert.Equal($"?from=2026-11-01&to=2026-11-30&productId={ProductId}&store=Pão & Cia&page=1", api.Request.Query);
         Assert.Contains($"Compra de 2026-12-13 em \"Skimo\" | total: BRL 27,90 | operationId {OperationId}", text);
+        Assert.Contains("- \"Sorvete\" | 1 embalagem | tipo: \"pote\" | 2000 ml por embalagem", text);
         Assert.Contains("page = 2", text);
     }
 }

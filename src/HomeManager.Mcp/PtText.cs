@@ -51,7 +51,7 @@ internal static partial class PtText
         return string.Join(" | ", parts);
     }
 
-    /// <param name="unit">Null when the response does not say which unit the product uses.</param>
+    /// <param name="unit">Null for a shopping list item that is free text.</param>
     public static string ToMinimum(ToMinimum missing, ContentUnit? unit)
     {
         var suffix = unit is { } known ? $" {Unit(known)}" : "";
@@ -70,12 +70,11 @@ internal static partial class PtText
         _ => $"validade: {Date(expiresOn)}",
     };
 
-    /// <param name="unit">Null when the response does not say which unit the product uses; the package size is then left out.</param>
-    public static string Lot(LotResponse lot, ContentUnit? unit = null)
+    public static string Lot(LotResponse lot)
     {
         var parts = new List<string> { $"lotId {lot.Id}", lot.Status == LotStatus.Depleted ? "esgotado" : $"resta: {Packages(lot.Quantity)}" };
         if (lot.PackageType is { } type) parts.Add($"tipo: {Quote(type)}");
-        if (lot.PackageContent is { } content && unit is { } known) parts.Add($"{Number(content)} {Unit(known)} por embalagem");
+        if (lot.PackageContent is { } content) parts.Add($"{Number(content)} {Unit(lot.ContentUnit)} por embalagem");
         if (lot.Brand is { } brand) parts.Add($"marca: {Quote(brand)}");
         parts.Add(lot.ExpiresOn is { } expiresOn ? Expiry(expiresOn, lot.Expiry) : "sem validade informada");
         if (lot.LocationName is { } location) parts.Add($"local: {Quote(location)}");
@@ -109,7 +108,7 @@ internal static partial class PtText
     {
         var parts = new List<string> { $"{Quote(item.Name)} (itemId {item.Id}{(item.ProductId is { } productId ? $", productId {productId}" : "")})" };
         if (item is { RequestedQuantity: { } quantity, RequestedUnit: { } unit }) parts.Add($"pedido: {Quantity(quantity, unit)}");
-        if (item.ToMinimum is { } missing) parts.Add(ToMinimum(missing, unit: null));
+        if (item.ToMinimum is { } missing) parts.Add(ToMinimum(missing, item.ContentUnit));
         if (item.Note is { } note) parts.Add($"nota: {Quote(note)}");
         return string.Join(" | ", parts);
     }
@@ -128,6 +127,7 @@ internal static partial class PtText
     {
         var parts = new List<string> { Quote(line.Name), Packages(line.Quantity) };
         if (line.PackageType is { } type) parts.Add($"tipo: {Quote(type)}");
+        if (line is { PackageContent: { } content, ContentUnit: { } unit }) parts.Add($"{Number(content)} {Unit(unit)} por embalagem");
         if (line.Brand is { } brand) parts.Add($"marca: {Quote(brand)}");
         if (line.UnitPrice is { } unitPrice) parts.Add($"{Money(unitPrice, currency)} cada");
         if (line.TotalPrice is { } totalPrice) parts.Add($"total: {Money(totalPrice, currency)}");
@@ -143,7 +143,6 @@ internal static partial class PtText
             "expiresOn" => "validade",
             "packageContent" => "conteúdo da embalagem",
             "locationId" => "local onde foi guardado",
-            "unitPrice" => "preço",
             _ => field,
         }))}";
 

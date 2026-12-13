@@ -1,9 +1,79 @@
-<div class="flex flex-col items-center justify-center py-24 text-center">
-  <div class="w-16 h-16 bg-stone-100 rounded-2xl flex items-center justify-center mb-6">
-    <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
-      <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/>
-    </svg>
+<div class="space-y-6">
+  <div class="flex items-center justify-between">
+    <p class="text-sm text-stone-400">
+      @if (updatedAt(); as at) { Atualizado às {{ at | date: 'HH:mm:ss' }} }
+    </p>
+    <button
+      type="button"
+      class="text-sm font-medium px-4 py-1.5 rounded-full bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"
+      [disabled]="loading()"
+      (click)="reload()"
+    >{{ loading() ? 'Carregando...' : 'Atualizar' }}</button>
   </div>
-  <h2 class="text-xl font-bold text-stone-800 mb-2">Módulo de Despensa</h2>
-  <p class="text-stone-400 text-sm">Em breve...</p>
+
+  @if (failed()) {
+    <p role="alert" class="text-sm text-red-700 bg-red-50 border border-red-200 rounded-2xl px-5 py-4">
+      Não foi possível carregar a despensa. Tente atualizar.
+    </p>
+  }
+
+  @if (updatedAt()) {
+    <section class="bg-white rounded-2xl shadow-sm border border-stone-200 overflow-hidden">
+      <h2 class="px-5 py-4 font-semibold text-stone-800">Lista de compras ({{ shopping().items.length }})</h2>
+      <ul class="border-t border-stone-100 divide-y divide-stone-100">
+        @for (item of shopping().items; track item.id) {
+          <li class="px-5 py-3">
+            <div class="flex justify-between gap-4 text-stone-800">
+              <span>{{ item.name }}</span>
+              <span class="text-right">{{ requested(item) }}</span>
+            </div>
+            <p class="text-xs text-stone-500">
+              {{ item.source === 'agent' ? 'Pelo agente' : 'Manual' }}, {{ item.createdAt | date: 'dd/MM HH:mm' }}
+              @if (toMinimum(item.toMinimum, item.contentUnit); as min) { · {{ min }} }
+              @if (item.note) { · {{ item.note }} }
+            </p>
+          </li>
+        } @empty {
+          <li class="px-5 py-3 text-sm text-stone-500">Nada na lista.</li>
+        }
+      </ul>
+      @if (shopping().suggestions.length) {
+        <h3 class="px-5 py-3 border-t border-stone-200 text-sm font-semibold text-stone-600">Sugestões (abaixo do mínimo)</h3>
+        <ul class="border-t border-stone-100 divide-y divide-stone-100">
+          @for (p of shopping().suggestions; track p.id) {
+            <li class="px-5 py-3 flex justify-between gap-4 text-stone-800">
+              <span>{{ p.name }}</span>
+              <span class="text-sm text-stone-500 text-right">{{ toMinimum(p.toMinimum, p.contentUnit) }}</span>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <section class="bg-white rounded-2xl shadow-sm border border-stone-200 overflow-hidden">
+      <h2 class="px-5 py-4 font-semibold text-stone-800">Estoque ({{ products().length }})</h2>
+      <ul class="border-t border-stone-100 divide-y divide-stone-100">
+        @for (p of products(); track p.id) {
+          <li class="px-5 py-3">
+            <div class="flex justify-between gap-4 text-stone-800">
+              <span>{{ p.name }}</span>
+              <span class="text-right">{{ stock(p) }}</span>
+            </div>
+            <p class="text-xs text-stone-500">
+              {{ p.categoryName ?? 'Sem categoria' }}
+              @if (p.nextExpiresOn) {
+                · <span [class.text-red-700]="p.expiry === 'expired'" [class.text-amber-700]="p.expiry === 'expiringSoon'">
+                  {{ p.expiry === 'expired' ? 'venceu em' : 'vence em' }} {{ p.nextExpiresOn | date: 'dd/MM/yyyy' }}
+                </span>
+              }
+              @if (p.level === 'out') { · <span class="text-red-700">acabou</span> }
+              @if (p.level === 'low') { · <span class="text-amber-700">abaixo do mínimo</span> }
+            </p>
+          </li>
+        } @empty {
+          <li class="px-5 py-3 text-sm text-stone-500">Nenhum produto ainda.</li>
+        }
+      </ul>
+    </section>
+  }
 </div>

@@ -1,133 +1,83 @@
-import { Component, signal, computed, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { switchMap, combineLatest, of, BehaviorSubject } from 'rxjs';
-import { catchError, tap, take } from 'rxjs/operators';
+import { Component, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { BehaviorSubject, EMPTY, combineLatest, forkJoin } from 'rxjs';
+import { catchError, switchMap, tap } from 'rxjs/operators';
 import { HouseholdService } from '../../../../core/services/household.service';
 import { PantryService } from '../../../../core/services/pantry.service';
-import { LocationService } from '../../../../core/services/location.service';
-import { Location } from '../../../../core/models/location.model';
-import { PantryItem } from '../../../../core/models/pantry-item.model';
+import { PantryProduct, QuantityUnit, ShoppingItem, ShoppingList, ToMinimum } from '../../../../core/models/pantry.model';
 
-interface LocationGroup {
-  locationId: string | null;
-  locationName: string;
-  items: PantryItem[];
-}
-
+/** Read-only view of what the agent records. Simple on purpose: the web UI will be redesigned. */
 @Component({
   selector: 'app-despensa-tab',
   standalone: true,
-  imports: [],
+  imports: [DatePipe],
   templateUrl: './despensa-tab.html'
 })
 export class DespensaTabComponent {
   private householdService = inject(HouseholdService);
   private pantryService = inject(PantryService);
-  private locationService = inject(LocationService);
+  private reload$ = new BehaviorSubject<void>(undefined);
 
-  searchQuery = signal('');
-  selectedCategory = signal('Todos');
-  collapsedLocations = signal(new Set<string>());
-  showNewLocationModal = signal(false);
-  initialLoading = signal(true);
-  reloading = signal(false);
+  products = signal<PantryProduct[]>([]);
+  shopping = signal<ShoppingList>({ items: [], suggestions: [] });
+  loading = signal(true);
+  failed = signal(false);
+  updatedAt = signal<Date | null>(null);
 
-  private reloadTrigger$ = new BehaviorSubject<void>(undefined);
-
-  private dataStream = toSignal(
-    combineLatest([
-      this.householdService.selectedHousehold$,
-      this.reloadTrigger$
-    ]).pipe(
-      switchMap(([household]) => {
-        if (!household) {
-          return of({ items: [] as PantryItem[], locations: [] as Location[] });
-        }
-        return combineLatest({
-          items: this.pantryService.getItems(household.id).pipe(
-            catchError(() => of([] as PantryItem[]))
-          ),
-          locations: this.locationService.getLocations(household.id).pipe(
-            catchError(() => of([] as Location[]))
-          )
-        });
-      }),
-      tap(() => {
-        this.initialLoading.set(false);
-        this.reloading.set(false);
-      })
-    ),
-    { initialValue: { items: [] as PantryItem[], locations: [] as Location[] } }
-  );
-
-  private allItems = computed(() => this.dataStream().items);
-  locations = computed(() => this.dataStream().locations);
-
-  private selectedHousehold = toSignal(this.householdService.selectedHousehold$);
-  householdId = computed(() => this.selectedHousehold()?.id ?? '');
-
-  private filteredItems = computed(() => {
-    let items = this.allItems();
-    const q = this.searchQuery().trim().toLowerCase();
-    if (q) items = items.filter(i => i.name.toLowerCase().includes(q));
-    const cat = this.selectedCategory();
-    if (cat !== 'Todos') items = items.filter(i => i.categoryName === cat);
-    return items;
-  });
-
-  locationGroups = computed((): LocationGroup[] => {
-    const groups: LocationGroup[] = [];
-    for (const loc of this.locations()) {
-      const items = this.filteredItems().filter(i => i.locationId === loc.id);
-      groups.push({ locationId: loc.id, locationName: loc.name, items });
-    }
-    const noLoc = this.filteredItems().filter(i => !i.locationId);
-    if (noLoc.length > 0) {
-      groups.push({ locationId: null, locationName: 'Sem Local', items: noLoc });
-    }
-    return groups;
-  });
-
-  allCategories = computed((): string[] => {
-    const cats = new Set(this.allItems().map(i => i.categoryName).filter(Boolean) as string[]);
-    return ['Todos', ...Array.from(cats).sort()];
-  });
-
-  reloadData(): void {
-    this.reloading.set(true);
-    this.reloadTrigger$.next();
+  constructor() {
+    combineLatest([this.householdService.selectedHousehold$, this.reload$])
+      .pipe(
+        switchMap(([household]) => {
+          if (!household) return EMPTY;
+          this.loading.set(true);
+          this.failed.set(false);
+          return forkJoin({
+            products: this.pantryService.getProducts(household.id),
+            shopping: this.pantryService.getShoppingList(household.id)
+          }).pipe(
+            tap(({ products, shopping }) => {
+              this.products.set(products);
+              this.shopping.set(shopping);
+              this.updatedAt.set(new Date());
+              this.loading.set(false);
+            }),
+            catchError(() => {
+              this.failed.set(true);
+              this.loading.set(false);
+              return EMPTY;
+            })
+          );
+        }),
+        takeUntilDestroyed()
+      )
+      .subscribe();
   }
 
-  toggleLocation(locationId: string | null): void {
-    const key = locationId ?? '__sem_local__';
-    this.collapsedLocations.update(set => {
-      const next = new Set(set);
-      next.has(key) ? next.delete(key) : next.add(key);
-      return next;
-    });
+  reload(): void {
+    this.reload$.next();
   }
 
-  isCollapsed(locationId: string | null): boolean {
-    return this.collapsedLocations().has(locationId ?? '__sem_local__');
+  stock(p: PantryProduct): string {
+    const packages = this.quantity(p.totalPackages, 'package');
+    if (!p.totalContent) return packages;
+    return `${packages} · ${this.quantity(p.totalContent, p.contentUnit)}${p.hasUnknownContent ? ' ou mais' : ''}`;
   }
 
-  isLow(item: PantryItem): boolean {
-    return item.status === 'low';
+  requested(item: ShoppingItem): string {
+    return item.requestedQuantity !== null && item.requestedUnit
+      ? this.quantity(item.requestedQuantity, item.requestedUnit)
+      : '';
   }
 
-  chipClass(cat: string): string {
-    const base = 'text-sm font-medium px-4 py-1.5 rounded-full whitespace-nowrap transition-colors flex-shrink-0';
-    return cat === this.selectedCategory()
-      ? `${base} bg-emerald-600 text-white`
-      : `${base} bg-stone-100 text-stone-600 hover:bg-stone-200`;
+  toMinimum(min: ToMinimum | null, unit: QuantityUnit | null): string {
+    if (min?.packages) return `${this.quantity(min.packages, 'package')} para o mínimo`;
+    if (min?.missingContent && unit) return `${this.quantity(min.missingContent, unit)} para o mínimo`;
+    return '';
   }
 
-  createLocation(name: string): void {
-    const hid = this.householdId();
-    if (!name.trim() || !hid) return;
-    this.locationService.addLocation(name.trim(), hid).pipe(take(1)).subscribe(() => {
-      this.showNewLocationModal.set(false);
-      this.reloadData();
-    });
+  quantity(value: number, unit: QuantityUnit): string {
+    const label = unit === 'package' ? (value > 1 ? 'embalagens' : 'embalagem') : unit;
+    return `${value.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} ${label}`;
   }
 }

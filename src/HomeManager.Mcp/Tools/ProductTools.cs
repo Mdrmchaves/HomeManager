@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using HomeManager.Contracts;
 using HomeManager.Contracts.Pantry;
 using HomeManager.Mcp.Api;
 using ModelContextProtocol;
@@ -95,6 +96,43 @@ internal sealed class ProductTools(PantryApiClient api)
         return sections.Count == 0 ? "Nenhum alerta: nada acabou, está abaixo do mínimo ou perto de vencer." : string.Join("\n\n", sections);
     }
 
+    [McpServerTool(Name = "pantry_update_product", Title = "Alterar produto", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
+    [Description($"""
+        Change a product's settings: minimum stock, name, category, default storage place or notes.
+        Use it for "quero ter sempre 2 leites em casa" (minimum), "muda o nome para...", "farinha fica no armário" (default place).
+        Do not use it to change how much there is or an expiry date: those belong to a lot (pantry_correct_lot).
+        {Describe.ConfirmFirst}
+        Before: pantry_find_products. Pass only what changes; everything else stays as it is.
+        Next: pantry_undo does not cover this. To go back, call it again with the old values.
+        """)]
+    public async Task<string> UpdateProduct(
+        [Description(Describe.ProductId)] Guid productId,
+        [Description("New name, generic and without brand or size.")] string? name = null,
+        [Description("Minimum to keep at home; below it, the product is suggested on the shopping list. Requires minUnit.")] decimal? minQuantity = null,
+        [Description("Unit of minQuantity: package to count packages; g, kg, ml, l or un to measure content. Requires minQuantity.")] QuantityUnit? minUnit = null,
+        [Description("Category name, e.g. \"Laticínios\". An unknown name returns the valid ones.")] string? category = null,
+        [Description("Where this product is usually stored, e.g. \"Geladeira\". Used for new lots; existing lots do not move.")] string? defaultLocation = null,
+        [Description("Free notes about the product. Replaces the current notes.")] string? notes = null,
+        [Description("Fields to erase, e.g. [\"minimum\"] to stop tracking a minimum. Passing null to a field does not erase it.")] ProductField[]? clear = null,
+        CancellationToken ct = default)
+    {
+        var lookups = new Lookups(api, ct);
+        var request = new UpdateProductRequest
+        {
+            Name = name is null ? default(Optional<string>) : name,
+            MinQuantity = RequestMapping.Patch(minQuantity, ProductField.Minimum, clear),
+            MinUnit = RequestMapping.Patch(minUnit, ProductField.Minimum, clear),
+            CategoryId = RequestMapping.Patch(await lookups.CategoryIdAsync(category), ProductField.Category, clear),
+            DefaultLocationId = RequestMapping.Patch(await lookups.LocationIdAsync(defaultLocation), ProductField.DefaultLocation, clear),
+            Notes = RequestMapping.Patch(notes, ProductField.Notes, clear),
+        };
+        if (request == new UpdateProductRequest())
+            throw new McpException("Nenhuma mudança informada; nada foi gravado. Passe ao menos um campo para alterar ou apagar.");
+
+        var product = await api.WriteAsync<ProductSummary>(HttpMethod.Patch, $"products/{productId}", request, ct);
+        return $"Produto alterado. Sem operationId: para voltar atrás, altere de novo com os valores antigos.\nComo ficou: {PtText.Product(product)}";
+    }
+
     private static string RenderSearchResult(ProductSearchResult result) =>
         result.Matches.Count == 0
             ? $"Nenhum produto encontrado para {PtText.Quote(result.Query)}."
@@ -104,3 +142,5 @@ internal sealed class ProductTools(PantryApiClient api)
     private static string RenderExpiringLot(ExpiringLot item) =>
         $"{PtText.Quote(item.ProductName)} (productId {item.Lot.ProductId}) | {PtText.Lot(item.Lot)}";
 }
+
+internal enum ProductField { Minimum, Category, DefaultLocation, Notes }

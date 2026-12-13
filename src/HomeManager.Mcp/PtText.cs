@@ -137,5 +137,15 @@ internal static partial class PtText
         return string.Join(" | ", parts);
     }
 
+    public static string MissingFields(PurchaseLineResponse line) =>
+        $"{Quote(line.Name)}: {string.Join(", ", line.MissingFields.Select(field => field switch
+        {
+            "expiresOn" => "validade",
+            "packageContent" => "conteúdo da embalagem",
+            "locationId" => "local onde foi guardado",
+            "unitPrice" => "preço",
+            _ => field,
+        }))}";
+
     private static string Money(decimal amount, string currency) => $"{currency} {amount.ToString("0.00", s_numbers)}";
 }

@@ -42,6 +42,7 @@ public sealed record LotResponse(
     decimal Quantity,
     string? PackageType,
     decimal? PackageContent,
+    ContentUnit ContentUnit,
     string? Brand,
     string? Barcode,
     DateOnly? ExpiresOn,
@@ -97,6 +98,7 @@ public sealed record ShoppingItemResponse(
     decimal? RequestedQuantity,
     QuantityUnit? RequestedUnit,
     ToMinimum? ToMinimum,
+    ContentUnit? ContentUnit,
     string? Note,
     ShoppingItemStatus Status,
     ChangeSource Source,
@@ -115,7 +117,8 @@ public sealed record PurchaseSummary(
 
 public sealed record PurchaseDetail(PurchaseSummary Summary, IReadOnlyList<PurchaseLineResponse> Lines);
 
-/// <param name="MissingFields">camelCase names of optional fields worth asking for: expiresOn, packageContent, locationId, unitPrice.</param>
+/// <param name="ContentUnit">The product's unit; null when the line did not enter stock.</param>
+/// <param name="MissingFields">camelCase names of lot fields still unknown: expiresOn, packageContent, locationId. All can be set with PATCH /lots/{id}. Empty when the line did not enter stock.</param>
 public sealed record PurchaseLineResponse(
     Guid Id,
     Guid? ProductId,
@@ -124,6 +127,7 @@ public sealed record PurchaseLineResponse(
     decimal Quantity,
     string? PackageType,
     decimal? PackageContent,
+    ContentUnit? ContentUnit,
     string? Brand,
     decimal? UnitPrice,
     decimal? TotalPrice,

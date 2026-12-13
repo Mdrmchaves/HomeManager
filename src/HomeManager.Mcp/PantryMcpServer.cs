@@ -51,7 +51,9 @@ internal static class PantryMcpServer
                     };
                 }
             }))
-            .WithTools<ProductTools>();
+            .WithTools<ProductTools>()
+            .WithTools<PurchaseTools>()
+            .WithTools<ShoppingListTools>();
     }
 
     private static HttpClient CreateHttpClient(McpSettings settings, HttpMessageHandler? handler)

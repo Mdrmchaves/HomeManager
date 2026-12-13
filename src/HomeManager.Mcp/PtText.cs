@@ -69,4 +69,73 @@ internal static partial class PtText
         ExpiryStatus.ExpiringSoon => $"VENCE LOGO, em {Date(expiresOn)}",
         _ => $"validade: {Date(expiresOn)}",
     };
+
+    /// <param name="unit">Null when the response does not say which unit the product uses; the package size is then left out.</param>
+    public static string Lot(LotResponse lot, ContentUnit? unit = null)
+    {
+        var parts = new List<string> { $"lotId {lot.Id}", lot.Status == LotStatus.Depleted ? "esgotado" : $"resta: {Packages(lot.Quantity)}" };
+        if (lot.PackageType is { } type) parts.Add($"tipo: {Quote(type)}");
+        if (lot.PackageContent is { } content && unit is { } known) parts.Add($"{Number(content)} {Unit(known)} por embalagem");
+        if (lot.Brand is { } brand) parts.Add($"marca: {Quote(brand)}");
+        parts.Add(lot.ExpiresOn is { } expiresOn ? Expiry(expiresOn, lot.Expiry) : "sem validade informada");
+        if (lot.LocationName is { } location) parts.Add($"local: {Quote(location)}");
+        parts.Add($"entrou em {Date(lot.EnteredOn)}");
+        return string.Join(" | ", parts);
+    }
+
+    public static string Movement(MovementResponse movement)
+    {
+        var type = movement.Type switch
+        {
+            MovementType.Purchase => "compra",
+            MovementType.Add => "entrada",
+            MovementType.Consume => "consumo",
+            MovementType.Discard => "descarte",
+            MovementType.Adjust => "correção",
+            MovementType.Revert => "desfazer",
+            _ => movement.Type.ToString(),
+        };
+        // Same fixed UTC-3 the API uses for "today".
+        var localTime = movement.CreatedAt.ToUniversalTime().AddHours(-3);
+        var text = $"{localTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} | {type} " +
+            $"{(movement.PackagesDelta > 0 ? "+" : "")}{Packages(movement.PackagesDelta)}";
+        if (movement.ActorName is { } actor) text += $" | por {Quote(actor)}";
+        if (movement.Reason is { } reason) text += $" | motivo: {Quote(reason)}";
+        if (movement.Reverted) text += " | já desfeita";
+        return $"{text} | operationId {movement.OperationId}";
+    }
+
+    public static string ShoppingItem(ShoppingItemResponse item)
+    {
+        var parts = new List<string> { $"{Quote(item.Name)} (itemId {item.Id}{(item.ProductId is { } productId ? $", productId {productId}" : "")})" };
+        if (item is { RequestedQuantity: { } quantity, RequestedUnit: { } unit }) parts.Add($"pedido: {Quantity(quantity, unit)}");
+        if (item.ToMinimum is { } missing) parts.Add(ToMinimum(missing, unit: null));
+        if (item.Note is { } note) parts.Add($"nota: {Quote(note)}");
+        return string.Join(" | ", parts);
+    }
+
+    public static string Purchase(PurchaseDetail purchase)
+    {
+        var summary = purchase.Summary;
+        var header = $"Compra de {Date(summary.PurchasedOn)}";
+        if (summary.StoreName is { } store) header += $" em {Quote(store)}";
+        if (summary.TotalAmount is { } total) header += $" | total: {Money(total, summary.Currency)}";
+        if (summary.Voided) header += " | ANULADA";
+        return List($"{header} | operationId {summary.OperationId}", purchase.Lines.Select(line => PurchaseLine(line, summary.Currency)));
+    }
+
+    private static string PurchaseLine(PurchaseLineResponse line, string currency)
+    {
+        var parts = new List<string> { Quote(line.Name), Packages(line.Quantity) };
+        if (line.PackageType is { } type) parts.Add($"tipo: {Quote(type)}");
+        if (line.Brand is { } brand) parts.Add($"marca: {Quote(brand)}");
+        if (line.UnitPrice is { } unitPrice) parts.Add($"{Money(unitPrice, currency)} cada");
+        if (line.TotalPrice is { } totalPrice) parts.Add($"total: {Money(totalPrice, currency)}");
+        if (line.Description is { } description) parts.Add($"na nota: {Quote(description)}");
+        if (line.ProductId is { } productId) parts.Add($"productId {productId}");
+        parts.Add(line.LotId is { } lotId ? $"lotId {lotId}" : "só no histórico, sem estoque");
+        return string.Join(" | ", parts);
+    }
+
+    private static string Money(decimal amount, string currency) => $"{currency} {amount.ToString("0.00", s_numbers)}";
 }

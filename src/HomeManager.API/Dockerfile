@@ -4,6 +4,7 @@ WORKDIR /src
 
 # Copiar csproj primeiro (melhor cache)
 COPY src/HomeManager.API/HomeManager.API.csproj src/HomeManager.API/
+COPY src/HomeManager.Contracts/HomeManager.Contracts.csproj src/HomeManager.Contracts/
 RUN dotnet restore src/HomeManager.API/HomeManager.API.csproj
 
 # Copiar tudo

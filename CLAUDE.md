@@ -21,15 +21,15 @@ Aplicação de gestão doméstica. Módulos: **Pertences** (bens duráveis), **D
 | Camada | Escolha |
 |--------|---------|
 | Backend | .NET 10, ASP.NET Core, EF Core 9, Npgsql **9.0.4** (pinned), FluentValidation 12, Serilog |
-| Database | PostgreSQL via Supabase — schemas: `shared`, `inventory`, `finance`, `tasks` |
-| Auth | Supabase JWT validado pelo .NET via OIDC JWKS |
+| Database | PostgreSQL via Supabase — schemas: `shared`, `inventory`, `pantry`, `finance`, `tasks` |
+| Auth | Supabase JWT validado pelo .NET via OIDC JWKS; chave de API (`X-Api-Key`) só na Despensa |
 | Frontend Web | Angular 21 standalone, Tailwind CSS v4, `@supabase/supabase-js` v2.95.3 |
 
 ---
 
-## Estado Actual (2026-11-30)
+## Estado Actual (2026-12-13)
 
-**Funcional end-to-end**: Auth, Households, Pertences CRUD + resolve/restore (só backend), Locations CRUD, Finance completo (contas, transações, orçamento, câmbio, dashboard calculado), Planning (`finance.planning_items`, `PlanningController` em `/api/planning`; um item pode gerar tarefas recorrentes/parcelas em `tasks`), Tasks CRUD + complete/reopen (`ClearDueDate` no PUT limpa o prazo).
+**Funcional end-to-end**: Auth, Households, Pertences CRUD + resolve/restore (só backend), Locations CRUD, Despensa (só backend; ver secção própria), Finance completo (contas, transações, orçamento, câmbio, dashboard calculado), Planning (`finance.planning_items`, `PlanningController` em `/api/planning`; um item pode gerar tarefas recorrentes/parcelas em `tasks`), Tasks CRUD + complete/reopen (`ClearDueDate` no PUT limpa o prazo).
 
 **Infra**: testes em `tests/HomeManager.API.Tests` (xUnit + `WebApplicationFactory` + Testcontainers; `dotnet test src/HomeManager.sln`, exige Docker); CI em `.github/workflows/ci.yml`; IDOR: ids referenciados num pedido são validados contra o household do utilizador via `Services/Authorization/HouseholdScope.cs`; scripts SQL de RLS/storage em `supabase/sql/` (item-photos: 1.º segmento do path = household id); controllers herdam de `ApiControllerBase` (`GetUserId`, `FromError`).
 
@@ -37,7 +37,8 @@ Aplicação de gestão doméstica. Módulos: **Pertences** (bens duráveis), **D
 
 | ID | Descrição | Impacto |
 |----|-----------|---------|
-| GAP-03 | UI da Despensa (`despensa-tab.html`) mostra "Em breve" — backend 100% funcional (`PantryController`) | Alto |
+| GAP-03 | UI da Despensa (`despensa-tab.html`) mostra "Em breve". O separador ainda chama `/api/pantry/items`, que já não existe; o erro é ignorado e nada muda no ecrã | Alto |
+| GAP-05 | A migração `AddPantryModule` (schema `pantry`, `shared.api_keys`, remoção de `inventory.pantry_items`) está criada e testada localmente, mas **ainda não foi aplicada em produção**. Sem ela, `/api/pantry` e as chaves de API falham lá | Alto |
 | GAP-04 | Web: `/tasks` e `/budget` são placeholders "Em breve" (budget existe dentro do ecrã Finance) | Médio |
 
 ---
@@ -54,7 +55,7 @@ Aplicação de gestão doméstica. Módulos: **Pertences** (bens duráveis), **D
 | **`postcss.config.json` deve ser JSON** (nunca `.js`/`.mjs`) | esbuild do Angular ignora silenciosamente configs não-JSON |
 | **Não usar Angular Material na UI** | Stack é Tailwind puro — Material está instalado mas não usado |
 | **Não usar `ChangeDetectorRef`/`markForCheck()`** | Arquitectura é 100% Angular Signals |
-| **Services de Finance/Planning/Tasks usam o `TimeProvider` injectado**, nunca `DateTime.UtcNow` | Os testes controlam o relógio |
+| **Services de Finance/Planning/Tasks/Pantry usam o `TimeProvider` injectado**, nunca `DateTime.UtcNow` | Os testes controlam o relógio |
 | **Erros de service levam `ApiErrorCode`; controllers mapeiam via `FromError`** — nunca comparar `Message` | `ErrorCode` é interno (`[JsonIgnore]`), o contrato JSON não muda |
 | **Mudanças breaking na API requerem coordenação com Mobile** | Mobile é o cliente primário |
 | **Migrações são irreversíveis em produção** | Confirmar com utilizador antes de criar qualquer migração |
@@ -67,7 +68,6 @@ Aplicação de gestão doméstica. Módulos: **Pertences** (bens duráveis), **D
 - **UserSyncMiddleware** usa `IMemoryCache` (TTL 5 min) — evita upsert à DB em cada request.
 - **`CalcRefMonth` (Finance)**: CC com `closeDay` definido — se `date.Day > closeDay` → `refMonth = mês seguinte`; senão → `refMonth = mês da data`. Com `closeMonthIsNext = true` (fecho no mês seguinte) a regra inverte-se: `date.Day <= closeDay` → `refMonth = mês anterior`; senão mês da data. Conta normal (ou sem `closeDay`) → `refMonth = mês da data`.
 - **`locationId = "null"` (string)** — para filtrar itens sem localização, passar a string literal `"null"`, não null/omitir.
-- **Pantry DELETE retorna 200 com body** — ao contrário do Inventory DELETE que retorna 204 sem body.
 - **`tags`** armazenado como JSONB string (array stringificado `'["a","b"]'`) — não é sistema de FK.
 - **Hungarian notation**: campos privados de instância usam prefixo `m_` (ex: `m_householdService`). Services antigos usam `_` — é tech debt, não corrigir em passant.
 - **`HouseholdService.GetMyHouseholds(Guid.Empty, userId)`** — primeiro argumento é morto, o serviço ignora-o.
@@ -81,7 +81,7 @@ Aplicação de gestão doméstica. Módulos: **Pertences** (bens duráveis), **D
 ## Nomenclatura
 
 - **Texto UI**: Português (PT-BR). **Código**: Inglês.
-- `inventory.items` → "Pertences"; `inventory.pantry_items` → "Despensa"
+- `inventory.items` → "Pertences"; schema `pantry` → "Despensa"
 - `destination` valores na DB: `Keep`, `Sell`, `Donate`, `Trash`, `Undecided` (title-case)
 - Labels UI: Keep→Manter, Sell→Vender, Donate→Doar, Trash→Descartar, null/Undecided→Indefinido
 - Finance categories: `lf`, `cf`, `co`, `mt`, `pr`, `es`
@@ -109,6 +109,21 @@ dotnet test src/HomeManager.sln
 
 **Env vars produção (backend)**: `DATABASE_URL`, `SUPABASE_URL`, `PORT`
 **Env vars produção (frontend/Vercel)**: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `API_URL` (`npm run build` gera `environment.prod.ts`)
+
+---
+
+## Despensa
+
+Rotas, regras e erros: [`docs/pantry-contract.md`](docs/pantry-contract.md). Formatos JSON: `src/HomeManager.Contracts`, partilhado com o MCP. Mudar o contrato é mudar os dois no mesmo PR.
+
+- **Tabelas** (schema `pantry`, mapeadas em `Data/PantryModelConfiguration.cs`): `products`, `stock_lots`, `stock_movements`, `purchases`, `purchase_lines`, `shopping_list_items`, `idempotency_records`. As chaves ficam em `shared.api_keys`.
+- **`stock_lots.quantity` é cache** da soma das movimentações. Só o `PantryLedger` a altera, sempre com a movimentação correspondente. `stock_movements` é append-only: desfazer cria movimentações contrárias.
+- **Toda a escrita passa pelo `PantryWriter`**: uma transação que bloqueia a linha do household (`for no key update`), verifica a `Idempotency-Key` e grava a resposta. As verificações de estoque, nomes e recibos dependem desse bloqueio; não escrever fora dele.
+- **Erros**: os services lançam `PantryException` e o `PantryControllerBase` converte em `PantryError`. É a excepção ao padrão `ApiResponse`/`FromError` dos outros módulos, porque o erro tem de desfazer a transação.
+- **`PantryCaller`** (household, utilizador ou chave, origem) é resolvido uma vez por pedido. Não há utilizador "Mordomo" em `shared.users`: apareceria no Mobile como membro e responsável de tarefas.
+- **Chave de API**: o esquema por omissão continua a ser o JWT. Só os controllers da Despensa usam o esquema `Pantry` (`Authentication/PantryAuth.cs`), que escolhe entre chave e JWT. A chave não passa pelo UserSync, porque só é autenticada em `UseAuthorization`; por isso o `UseRateLimiter` vem depois.
+- **Endpoint novo da Despensa**: herdar de `PantryControllerBase` e pôr `[Authorize(PantryAuth.ReadPolicy)]` ou `WritePolicy`. O `PantryAccessTests` falha se faltar lá a chamada correspondente.
+- **`Extensions/ContractJson.cs`** torna obrigatórios os campos sem valor por omissão dos records do contrato. Sem isso, uma unidade em falta virava `package`.
 
 ---
 

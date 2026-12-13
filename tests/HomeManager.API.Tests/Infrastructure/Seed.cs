@@ -23,7 +23,6 @@ public sealed class HouseholdData
     public required Guid CategoryId { get; init; }
     public required Guid ListId { get; init; }
     public required Guid ItemId { get; init; }
-    public required Guid PantryItemId { get; init; }
     public required Guid TaskId { get; init; }
     public required Guid RecurrenceId { get; init; }
     public required string LegacyPhotoPath { get; init; }
@@ -151,12 +150,10 @@ public sealed class Seed
         var category = new Category { Id = Guid.NewGuid(), HouseholdId = household.Id, Name = $"Categoria {tag}", Type = "inventory" };
         var list = new ItemList { Id = Guid.NewGuid(), HouseholdId = household.Id, Name = $"Lista {tag}", Type = "inventory" };
         var item = new InventoryItem { Id = Guid.NewGuid(), HouseholdId = household.Id, Name = $"Item {tag}", LocationId = location.Id };
-        var pantry = new PantryItem { Id = Guid.NewGuid(), HouseholdId = household.Id, Name = $"Arroz {tag}", Quantity = 1 };
         db.Locations.Add(location);
         db.Categories.Add(category);
         db.ItemLists.Add(list);
         db.InventoryItems.Add(item);
-        db.PantryItems.Add(pantry);
 
         var recurrence = new TaskRecurrence { Id = Guid.NewGuid(), HouseholdId = household.Id, Pattern = "daily", CreatedBy = user.Id };
         var task = new TaskEntity { Id = Guid.NewGuid(), HouseholdId = household.Id, Title = $"Tarefa {tag}", CreatedBy = user.Id };
@@ -181,7 +178,6 @@ public sealed class Seed
             CategoryId = category.Id,
             ListId = list.Id,
             ItemId = item.Id,
-            PantryItemId = pantry.Id,
             TaskId = task.Id,
             RecurrenceId = recurrence.Id,
             LegacyPhotoPath = legacyPhoto,

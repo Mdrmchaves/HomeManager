@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization.Metadata;
+using HomeManager.API.Authentication;
 using HomeManager.API.Extensions;
 using HomeManager.API.Middleware;
 using Serilog;
@@ -49,6 +51,7 @@ try
 
     // Authentication & Authorization
     builder.Services.AddAuthenticationConfiguration(builder.Configuration);
+    builder.Services.AddPantryAuthentication();
 
     // Application Services
     builder.Services.AddApplicationServices();
@@ -65,6 +68,9 @@ try
         {
             options.JsonSerializerOptions.ReferenceHandler =
                 System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
+            options.JsonSerializerOptions.TypeInfoResolver =
+                (options.JsonSerializerOptions.TypeInfoResolver ?? new DefaultJsonTypeInfoResolver())
+                .WithAddedModifier(ContractJson.RequireContractFields);
         });
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddSwaggerConfiguration();
@@ -110,6 +116,9 @@ try
 
     // Authorization
     app.UseAuthorization();
+
+    // Rate limit per API key (must be after Authorization, which is where the key is authenticated)
+    app.UseRateLimiter();
 
     // Controllers
     app.MapControllers();

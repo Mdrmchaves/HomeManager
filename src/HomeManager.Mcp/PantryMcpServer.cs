@@ -6,6 +6,7 @@ using HomeManager.Mcp.Tools;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
 
 namespace HomeManager.Mcp;
 
@@ -41,6 +42,7 @@ internal static class PantryMcpServer
             {
                 try
                 {
+                    RejectUnknownArguments(request);
                     return await next(request, ct);
                 }
                 // Expected refusals, already worded for the agent. Left alone, the SDK would prefix them in English and log a stack trace.
@@ -55,6 +57,20 @@ internal static class PantryMcpServer
                 }
             }))
             .WithTools(ToolFactory.CreateAll());
+    }
+
+    /// <summary>The SDK ignores arguments it does not know, so a misspelled "quantity" would be lost without anybody noticing.</summary>
+    private static void RejectUnknownArguments(RequestContext<CallToolRequestParams> request)
+    {
+        if (request.MatchedPrimitive is not McpServerTool tool || request.Params?.Arguments is not { } arguments)
+            return;
+
+        string[] known = tool.ProtocolTool.InputSchema.TryGetProperty("properties", out var properties)
+            ? [.. properties.EnumerateObject().Select(property => property.Name)]
+            : [];
+        var unknown = arguments.Keys.Except(known).ToList();
+        if (unknown.Count > 0)
+            throw new ArgumentException($"parâmetro desconhecido: {string.Join(", ", unknown)}. Aceitos: {string.Join(", ", known)}.");
     }
 
     private static CallToolResult ToolError(string message) =>

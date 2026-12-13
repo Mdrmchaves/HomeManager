@@ -38,7 +38,11 @@ internal static class ToolFactory
     /// </summary>
     private static JsonSerializerOptions CreateJsonOptions()
     {
-        var options = new JsonSerializerOptions(McpJsonUtilities.DefaultOptions);
+        var options = new JsonSerializerOptions(McpJsonUtilities.DefaultOptions)
+        {
+            // Same reason as PantryMcpServer.RejectUnknownArguments, for the fields of each purchase line.
+            UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        };
         options.Converters.Insert(0, new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
         return options;
     }

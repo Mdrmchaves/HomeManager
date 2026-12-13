@@ -11,6 +11,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\HomeManager.API\HomeManager.API.csproj" />
+    <!-- Aliased because both projects have a global Program class. Only McpEndToEndTests uses it. -->
+    <ProjectReference Include="..\..\src\HomeManager.Mcp\HomeManager.Mcp.csproj" Aliases="mcp" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="coverlet.collector" Version="10.1.1">

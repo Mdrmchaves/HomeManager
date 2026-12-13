@@ -15,6 +15,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="HomeManager.Mcp.Tests" />
+    <InternalsVisibleTo Include="HomeManager.API.Tests" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\HomeManager.Contracts\HomeManager.Contracts.csproj" />

@@ -69,7 +69,7 @@ internal static class ApiErrors
         PantryErrorCodes.InsufficientStock =>
             "confira com pantry_get_product e pergunte à pessoa a quantidade certa. Se a contagem do sistema estiver errada, use pantry_correct_lot.",
         PantryErrorCodes.UnknownPackageContent =>
-            "não se sabe quanto vem em cada embalagem. Informe a quantidade em embalagens (unit = package).",
+            "não se sabe quanto vem em cada embalagem. Pergunte à pessoa, informe com pantry_correct_lot (packageContent) e repita; ou use a quantidade em embalagens (unit = package).",
         PantryErrorCodes.ExpiredOnEntry =>
             "a validade informada já passou. Confirme a data com a pessoa. Só se ela disser que está certa, chame de novo com force = true.",
         PantryErrorCodes.PossibleDuplicate =>

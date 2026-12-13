@@ -1,5 +1,6 @@
 using HomeManager.API.Models.Finance;
 using HomeManager.API.Models.Inventory;
+using HomeManager.API.Models.Pantry;
 using HomeManager.API.Models.Shared;
 using HomeManager.API.Models.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -23,7 +24,15 @@ public class ApplicationDbContext : DbContext
     public DbSet<ItemList> ItemLists { get; set; }
     public DbSet<Location> Locations { get; set; }
     public DbSet<Category> Categories { get; set; }
-    public DbSet<PantryItem> PantryItems { get; set; }
+
+    // Pantry
+    public DbSet<Product> Products { get; set; }
+    public DbSet<StockLot> StockLots { get; set; }
+    public DbSet<StockMovement> StockMovements { get; set; }
+    public DbSet<Purchase> Purchases { get; set; }
+    public DbSet<PurchaseLine> PurchaseLines { get; set; }
+    public DbSet<ShoppingListItem> ShoppingListItems { get; set; }
+    public DbSet<IdempotencyRecord> IdempotencyRecords { get; set; }
 
     // Tasks
     public DbSet<TaskEntity> Tasks { get; set; }
@@ -35,6 +44,9 @@ public class ApplicationDbContext : DbContext
     public DbSet<FinanceBudget> FinanceBudgets { get; set; }
     public DbSet<FinanceRates> FinanceRates { get; set; }
     public DbSet<FinancePlanningItem> FinancePlanningItems { get; set; }
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
+        configurationBuilder.ConfigurePantryEnums();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -110,27 +122,7 @@ public class ApplicationDbContext : DbContext
             .HasForeignKey(i => i.CategoryId)
             .OnDelete(DeleteBehavior.SetNull);
 
-        // PantryItem uses .WithMany() (no inverse collection on Location/Category)
-        // to keep those entities clean — pantry items are a separate domain.
-        modelBuilder
-            .Entity<PantryItem>()
-            .HasOne(p => p.Household)
-            .WithMany()
-            .HasForeignKey(p => p.HouseholdId);
-
-        modelBuilder
-            .Entity<PantryItem>()
-            .HasOne(p => p.Location)
-            .WithMany()
-            .HasForeignKey(p => p.LocationId)
-            .OnDelete(DeleteBehavior.SetNull);
-
-        modelBuilder
-            .Entity<PantryItem>()
-            .HasOne(p => p.Category)
-            .WithMany()
-            .HasForeignKey(p => p.CategoryId)
-            .OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.ConfigurePantry();
 
         // ── Tasks ────────────────────────────────────────────────────────
         modelBuilder.Entity<TaskEntity>(b =>

@@ -99,56 +99,6 @@ public sealed class InventoryIdorTests(ApiFactory api)
 }
 
 [Collection(ApiCollection.Name)]
-public sealed class PantryIdorTests(ApiFactory api)
-{
-    private Seed S => api.Seed;
-    private HttpClient Attacker => api.ClientFor(S.B.User);
-
-    [Theory]
-    [InlineData("locationId")]
-    [InlineData("categoryId")]
-    public async Task Create_pantry_item_with_foreign_reference_returns_404(string field)
-    {
-        var body = new Dictionary<string, object?>
-        {
-            ["householdId"] = S.B.Id, ["name"] = $"ataque-{field}", ["quantity"] = 1,
-            [field] = field == "locationId" ? S.A.LocationId : S.A.CategoryId,
-        };
-
-        var res = await Attacker.PostAsJsonAsync("/api/pantry/items", body);
-
-        Assert.Equal(HttpStatusCode.NotFound, res.StatusCode);
-        Assert.False(await api.QueryAsync(db => db.PantryItems.AnyAsync(p => p.Name == $"ataque-{field}")));
-    }
-
-    [Theory]
-    [InlineData("locationId")]
-    [InlineData("categoryId")]
-    public async Task Update_pantry_item_with_foreign_reference_returns_404_and_keeps_item(string field)
-    {
-        var body = new Dictionary<string, object?> { [field] = field == "locationId" ? S.A.LocationId : S.A.CategoryId };
-
-        var res = await Attacker.PutAsJsonAsync($"/api/pantry/items/{S.B.PantryItemId}", body);
-
-        Assert.Equal(HttpStatusCode.NotFound, res.StatusCode);
-        var item = await api.QueryAsync(db => db.PantryItems.AsNoTracking().SingleAsync(p => p.Id == S.B.PantryItemId));
-        Assert.NotEqual(S.A.LocationId, item.LocationId);
-        Assert.NotEqual(S.A.CategoryId, item.CategoryId);
-    }
-
-    [Fact]
-    public async Task Create_and_update_with_own_references_succeed()
-    {
-        var create = await Attacker.PostAsJsonAsync("/api/pantry/items",
-            new { householdId = S.B.Id, name = "feijao", quantity = 2, locationId = S.B.LocationId, categoryId = S.B.CategoryId });
-        Assert.Equal(HttpStatusCode.Created, create.StatusCode);
-
-        var update = await Attacker.PutAsJsonAsync($"/api/pantry/items/{S.B.PantryItemId}", new { locationId = S.B.LocationId });
-        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
-    }
-}
-
-[Collection(ApiCollection.Name)]
 public sealed class TaskIdorTests(ApiFactory api)
 {
     private Seed S => api.Seed;

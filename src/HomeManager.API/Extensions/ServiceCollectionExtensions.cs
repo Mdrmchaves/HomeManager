@@ -29,7 +29,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IApiKeyService, ApiKeyService>();
         services.AddScoped<ILocationService, LocationService>();
         services.AddScoped<ICategoryService, CategoryService>();
-        services.AddScoped<IPantryService, PantryService>();
         services.AddScoped<PantryCallerResolver>();
         services.AddScoped<PantryLookupService>();
         services.AddScoped<IInventoryService, InventoryService>();

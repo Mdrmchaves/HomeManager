@@ -16,6 +16,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<User> Users { get; set; }
     public DbSet<Household> Households { get; set; }
     public DbSet<HouseholdUser> HouseholdUsers { get; set; }
+    public DbSet<ApiKey> ApiKeys { get; set; }
 
     // Inventory
     public DbSet<InventoryItem> InventoryItems { get; set; }
@@ -54,6 +55,21 @@ public class ApplicationDbContext : DbContext
             .HasOne(hu => hu.Household)
             .WithMany(h => h.HouseholdUsers)
             .HasForeignKey(hu => hu.HouseholdId);
+
+        modelBuilder.Entity<ApiKey>(b =>
+        {
+            b.HasOne(k => k.Household)
+                .WithMany()
+                .HasForeignKey(k => k.HouseholdId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            b.HasOne(k => k.CreatedByUser)
+                .WithMany()
+                .HasForeignKey(k => k.CreatedBy)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            b.HasIndex(k => k.KeyHash).IsUnique();
+        });
 
         modelBuilder
             .Entity<InventoryItem>()

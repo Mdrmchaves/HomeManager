@@ -1,3 +1,4 @@
+using HomeManager.API.Authentication;
 using HomeManager.API.Extensions;
 using HomeManager.API.Middleware;
 using Serilog;
@@ -49,6 +50,7 @@ try
 
     // Authentication & Authorization
     builder.Services.AddAuthenticationConfiguration(builder.Configuration);
+    builder.Services.AddPantryAuthentication();
 
     // Application Services
     builder.Services.AddApplicationServices();
@@ -110,6 +112,9 @@ try
 
     // Authorization
     app.UseAuthorization();
+
+    // Rate limit per API key (must be after Authorization, which is where the key is authenticated)
+    app.UseRateLimiter();
 
     // Controllers
     app.MapControllers();

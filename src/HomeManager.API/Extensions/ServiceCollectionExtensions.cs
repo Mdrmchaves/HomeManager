@@ -3,7 +3,9 @@ using FluentValidation;
 using FluentValidation.AspNetCore;
 using HomeManager.API.Data;
 using HomeManager.API.Services;
+using HomeManager.API.Services.ApiKeys;
 using HomeManager.API.Services.Finance;
+using HomeManager.API.Services.Pantry;
 using HomeManager.API.Services.Tasks;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -24,9 +26,12 @@ public static class ServiceCollectionExtensions
         // Application Services
         services.AddScoped<IUserSyncService, UserSyncService>();
         services.AddScoped<IHouseholdService, HouseholdService>();
+        services.AddScoped<IApiKeyService, ApiKeyService>();
         services.AddScoped<ILocationService, LocationService>();
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<IPantryService, PantryService>();
+        services.AddScoped<PantryCallerResolver>();
+        services.AddScoped<PantryLookupService>();
         services.AddScoped<IInventoryService, InventoryService>();
         services.AddScoped<IFinanceService, FinanceService>();
         services.AddScoped<IPlanningService, PlanningService>();

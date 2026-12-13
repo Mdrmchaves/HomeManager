@@ -38,7 +38,7 @@ Aplicação de gestão doméstica. Módulos: **Pertences** (bens duráveis), **D
 | ID | Descrição | Impacto |
 |----|-----------|---------|
 | GAP-03 | UI da Despensa (`despensa-tab.html`) mostra "Em breve". O separador ainda chama `/api/pantry/items`, que já não existe; o erro é ignorado e nada muda no ecrã | Alto |
-| GAP-05 | A migração da Despensa (schema `pantry`, `shared.api_keys`, remoção de `inventory.pantry_items`) **ainda não foi criada**: espera aprovação. Sem ela, `/api/pantry` e as chaves de API falham em produção | Alto |
+| GAP-05 | A migração `AddPantryModule` (schema `pantry`, `shared.api_keys`, remoção de `inventory.pantry_items`) está criada e testada localmente, mas **ainda não foi aplicada em produção**. Sem ela, `/api/pantry` e as chaves de API falham lá | Alto |
 | GAP-04 | Web: `/tasks` e `/budget` são placeholders "Em breve" (budget existe dentro do ecrã Finance) | Médio |
 
 ---

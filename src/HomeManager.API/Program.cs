@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization.Metadata;
 using HomeManager.API.Authentication;
 using HomeManager.API.Extensions;
 using HomeManager.API.Middleware;
@@ -67,6 +68,9 @@ try
         {
             options.JsonSerializerOptions.ReferenceHandler =
                 System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
+            options.JsonSerializerOptions.TypeInfoResolver =
+                (options.JsonSerializerOptions.TypeInfoResolver ?? new DefaultJsonTypeInfoResolver())
+                .WithAddedModifier(ContractJson.RequireContractFields);
         });
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddSwaggerConfiguration();

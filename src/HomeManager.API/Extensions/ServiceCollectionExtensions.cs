@@ -31,6 +31,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<PantryCallerResolver>();
         services.AddScoped<PantryLookupService>();
+        services.AddScoped<PantryReader>();
+        services.AddScoped<PantryWriter>();
+        services.AddScoped<PantryLedger>();
+        services.AddScoped<PantryProductService>();
+        services.AddScoped<PantryStockService>();
+        services.AddScoped<PantryPurchaseService>();
+        services.AddScoped<PantryShoppingService>();
         services.AddScoped<IInventoryService, InventoryService>();
         services.AddScoped<IFinanceService, FinanceService>();
         services.AddScoped<IPlanningService, PlanningService>();

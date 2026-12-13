@@ -83,10 +83,10 @@ public class PantryReader
         IQueryable<StockLot> lots, int expiringDays = PantryRules.DefaultExpiringDays)
     {
         var today = Today;
-        var rows = await FirstOutOrder(lots.AsNoTracking().Include(l => l.Location)).ToListAsync();
+        var rows = await FirstOutOrder(lots.AsNoTracking().Include(l => l.Location).Include(l => l.Product)).ToListAsync();
         return rows.Select(l => new LotResponse(
-            l.Id, l.ProductId, PantryRules.Shown(l.Quantity), l.PackageType, Shown(l.PackageContent), l.Brand, l.Barcode,
-            l.ExpiresOn, PantryRules.Expiry(l.ExpiresOn, today, expiringDays), l.LocationId, l.Location?.Name,
+            l.Id, l.ProductId, PantryRules.Shown(l.Quantity), l.PackageType, Shown(l.PackageContent), l.Product.ContentUnit,
+            l.Brand, l.Barcode, l.ExpiresOn, PantryRules.Expiry(l.ExpiresOn, today, expiringDays), l.LocationId, l.Location?.Name,
             l.Quantity > 0 ? LotStatus.Active : LotStatus.Depleted, l.EnteredOn, l.PurchaseId)).ToList();
     }
 
@@ -110,6 +110,7 @@ public class PantryReader
             p.Lines.OrderBy(l => l.Position).Select(ToResponse).ToList())).ToList();
     }
 
+    /// <summary>The line as recorded. The lot only fills in what was unknown and says what is still missing.</summary>
     private static PurchaseLineResponse ToResponse(PurchaseLine line)
     {
         var missing = new List<string>();
@@ -119,12 +120,11 @@ public class PantryReader
             if (lot.PackageContent is null) missing.Add("packageContent");
             if (lot.LocationId is null) missing.Add("locationId");
         }
-        if (line.UnitPrice is null && line.TotalPrice is null) missing.Add("unitPrice");
 
         return new PurchaseLineResponse(
             line.Id, line.ProductId, line.Product?.Name ?? line.Description!, line.Description,
-            PantryRules.Shown(line.Quantity), line.PackageType, Shown(line.PackageContent), line.Brand,
-            line.UnitPrice, line.TotalPrice, line.LotId, missing);
+            PantryRules.Shown(line.Quantity), line.PackageType,
+            Shown(line.PackageContent ?? line.Lot?.PackageContent), line.Product?.ContentUnit, line.Brand, line.UnitPrice, line.TotalPrice, line.LotId, missing);
     }
 
     private static decimal? Shown(decimal? value) => value is null ? null : PantryRules.Shown(value.Value);

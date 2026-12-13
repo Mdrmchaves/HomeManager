@@ -91,6 +91,7 @@ Todos em `/api/pantry`. Sucesso devolve `PantryResponse<T>`; a coluna Resposta m
 - `packageContentUnit` omitido significa a unidade do produto; `package` não é aceito nesse campo.
 - Conteúdo da embalagem é opcional. Se faltar num produto em `un`, vale 1. Nos outros fica desconhecido: o lote conta em embalagens, mas não entra em `totalContent`.
 - Quantidades são maiores que zero e têm até 3 casas decimais. Só a correção de um lote aceita zero.
+- Lotes, linhas de compra e itens da lista trazem `contentUnit`; é `null` nas linhas e itens sem produto.
 - As respostas arredondam a 3 casas. Retirar a quantidade mostrada esvazia o lote.
 - `contentUnit` e `unit` são obrigatórios: se faltarem, 400.
 
@@ -104,7 +105,13 @@ Todos em `/api/pantry`. Sucesso devolve `PantryResponse<T>`; a coluna Resposta m
 - `enteredOn` é a data da compra ou, em `/stock/add`, hoje.
 - Sem `locationId`, vale o local padrão do produto. Sem `currency`, a moeda padrão do household.
 - Uma compra fecha os itens da lista dos produtos comprados e os de `closeShoppingItemIds`.
-- Linhas que não geram lote só podem ter `unitPrice` em `missingFields`. Com `totalPrice`, `unitPrice` não conta como em falta.
+- `missingFields` de uma linha lista o que falta hoje no lote (`expiresOn`, `packageContent`, `locationId`) e encolhe à medida que se preenche. É vazio nas linhas que não geraram lote.
+- `packageContent` de uma linha é o registrado na compra; se era desconhecido, é o atual do lote.
+
+### Correção de lote
+- `packageContent` e `packageContentUnit` seguem as regras da entrada. `packageContentUnit` sem `packageContent` dá 400.
+- `packageContent: null` limpa o valor; num produto em `un`, volta a 1.
+- Mudar o conteúdo não mexe nas embalagens que restam nem gera movimentação; só muda `totalContent`.
 
 ### Saída
 - Por produto, sai primeiro o lote com validade mais próxima. Lotes sem validade vêm depois, por ordem de entrada. Para escolher, usar `lotId`.
@@ -116,7 +123,7 @@ Todos em `/api/pantry`. Sucesso devolve `PantryResponse<T>`; a coluna Resposta m
 - Desfazer cria movimentações contrárias; nada é apagado.
 - Desfazer uma compra também a marca como `voided`, libera a `receiptKey` e reabre os itens da lista que ela fechou, exceto se o produto já tiver outro item aberto. Só é possível se os lotes dela não tiverem outras movimentações em vigor.
 - Se o resultado deixar um lote negativo ou devolver estoque a um produto excluído, 409 `not_revertible`. Desfazer duas vezes dá 409 `already_reverted`. Uma operação de desfazer não pode ser desfeita.
-- Numa correção de lote, só a quantidade é desfeita. Validade, local, marca e embalagem não têm histórico.
+- Numa correção de lote, só a quantidade é desfeita. Validade, local, marca, embalagem e conteúdo não têm histórico.
 
 ### Mínimo e quantidade a comprar
 - `low` é estar abaixo do mínimo, mas acima de zero. `out` é zero, com ou sem mínimo.

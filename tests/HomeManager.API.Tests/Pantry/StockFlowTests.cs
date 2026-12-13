@@ -245,6 +245,38 @@ public sealed class StockFlowTests(ApiFactory api)
     }
 
     [Fact]
+    public async Task Package_content_can_be_corrected_without_touching_the_ledger()
+    {
+        var p = await api.NewPantryAsync();
+        var flour = await p.CreateProductAsync("Farinha");
+        var entry = await p.AddAsync(flour.Id, Pack(2));
+        var lot = $"/lots/{entry.AffectedLots.Single().Id}";
+
+        var known = await p.OkAsync<UpdateLotResponse>(HttpMethod.Patch, lot, """{"packageContent":0.8,"packageContentUnit":"kg"}""");
+        Assert.Equal((null, 2m, 800m, ContentUnit.G),
+            (known.OperationId, known.Lot.Quantity, known.Lot.PackageContent, known.Lot.ContentUnit));
+        var detail = await p.ProductAsync(flour.Id);
+        Assert.Equal((1600m, false), (detail.Summary.TotalContent, detail.Summary.HasUnknownContent));
+        Assert.Single(detail.RecentMovements);
+
+        await p.InvalidAsync(HttpMethod.Patch, lot, """{"packageContentUnit":"kg"}""");
+        await p.InvalidAsync(HttpMethod.Patch, lot, """{"packageContent":null,"packageContentUnit":"kg"}""");
+        await p.InvalidAsync(HttpMethod.Patch, lot, """{"packageContent":1,"packageContentUnit":"package"}""");
+        await p.InvalidAsync(HttpMethod.Patch, lot, """{"packageContent":0}""");
+        await p.InvalidAsync(HttpMethod.Patch, lot, """{"packageContent":1,"packageContentUnit":"l"}""", PantryErrorCodes.IncompatibleUnit);
+
+        // Undoing a quantity correction sent together leaves the content alone.
+        var both = await p.OkAsync<UpdateLotResponse>(HttpMethod.Patch, lot, """{"quantity":1,"packageContent":900}""");
+        Assert.Equal(1800m, (await p.RevertAsync(both.OperationId!.Value)).Products.Single().TotalContent);
+
+        Assert.Null((await p.OkAsync<UpdateLotResponse>(HttpMethod.Patch, lot, """{"packageContent":null}""")).Lot.PackageContent);
+
+        var egg = await p.CreateProductAsync("Ovo", ContentUnit.Un);
+        var eggs = (await p.AddAsync(egg.Id, Pack(1, 12))).AffectedLots.Single();
+        Assert.Equal(1m, (await p.OkAsync<UpdateLotResponse>(HttpMethod.Patch, $"/lots/{eggs.Id}", """{"packageContent":null}""")).Lot.PackageContent);
+    }
+
+    [Fact]
     public async Task Entry_partly_used_cannot_be_undone()
     {
         var p = await api.NewPantryAsync();

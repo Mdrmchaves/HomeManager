@@ -129,6 +129,11 @@ public class PantryStockService
         if (request.ExpiresOn.IsSet) lot.ExpiresOn = request.ExpiresOn.Value;
         if (request.Brand.IsSet) lot.Brand = PantryRules.OptionalText(request.Brand.Value, "brand", 100);
         if (request.PackageType.IsSet) lot.PackageType = PantryRules.OptionalText(request.PackageType.Value, "packageType", 50);
+        if (request.PackageContentUnit.IsSet && request.PackageContent.Value is null)
+            throw PantryException.Validation("packageContentUnit needs packageContent");
+        if (request.PackageContent.IsSet)
+            lot.PackageContent = PantryRules.PackageContent(
+                request.PackageContent.Value, request.PackageContentUnit.Value, lot.Product.ContentUnit);
         if (request.LocationId.IsSet)
         {
             if (!await m_context.LocationInHouseholdAsync(request.LocationId.Value, caller.HouseholdId))

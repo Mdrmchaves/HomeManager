@@ -38,13 +38,31 @@ public sealed class PurchaseAndShoppingTests(ApiFactory api)
         Assert.Equal((null, null, 2000m), (purchase.Lines[3].ProductId, purchase.Lines[3].LotId, purchase.Lines[3].PackageContent));
         Assert.Equal([], purchase.Lines[0].MissingFields);
         Assert.Equal(["expiresOn"], purchase.Lines[1].MissingFields);
-        Assert.Equal(["expiresOn", "packageContent", "locationId", "unitPrice"], purchase.Lines[2].MissingFields);
-        Assert.Equal(["unitPrice"], purchase.Lines[3].MissingFields);
+        Assert.Equal(["expiresOn", "packageContent", "locationId"], purchase.Lines[2].MissingFields);
+        Assert.Equal([], purchase.Lines[3].MissingFields);
+        Assert.Equal([ContentUnit.G, ContentUnit.G, ContentUnit.G, null], purchase.Lines.Select(l => l.ContentUnit));
 
         var lots = (await p.ProductAsync(purchase.Lines[0].ProductId!.Value)).Lots;
         Assert.Equal([800m, 475m], lots.Select(l => l.PackageContent));
         Assert.All(lots, l => Assert.Equal((Today.AddDays(-2), purchase.Summary.Id, p.Household.LocationId), (l.EnteredOn, l.PurchaseId, l.LocationId)));
         await p.AssertLedgerMatchesAsync();
+    }
+
+    [Fact]
+    public async Task Filling_in_the_lot_shrinks_missing_fields_and_keeps_what_the_purchase_recorded()
+    {
+        var p = await api.NewPantryAsync();
+        var product = await p.CreateProductAsync("Arroz");
+        var purchase = await p.PurchaseAsync(new(Pack(1), product.Id), new(Pack(1, 500), product.Id));
+        var (unknown, known) = (purchase.Lines[0].LotId, purchase.Lines[1].LotId);
+
+        await p.OkAsync<UpdateLotResponse>(HttpMethod.Patch, $"/lots/{unknown}", """{"packageContent":1,"packageContentUnit":"kg"}""");
+        await p.OkAsync<UpdateLotResponse>(HttpMethod.Patch, $"/lots/{known}", """{"packageContent":450,"expiresOn":"2026-12-31"}""");
+
+        var lines = (await p.GetAsync<PurchaseDetail>($"{Purchases}/{purchase.Summary.Id}")).Lines;
+        Assert.Equal([1000m, 500m], lines.Select(l => l.PackageContent));
+        Assert.Equal(["expiresOn", "locationId"], lines[0].MissingFields);
+        Assert.Equal(["locationId"], lines[1].MissingFields);
     }
 
     [Fact]
@@ -149,12 +167,13 @@ public sealed class PurchaseAndShoppingTests(ApiFactory api)
         api.Clock.Advance(TimeSpan.FromSeconds(1));
         var text = await p.OkAsync<ShoppingItemResponse>(HttpMethod.Post, List,
             new AddShoppingItemRequest(Text: "Pilhas", RequestedQuantity: 2, RequestedUnit: QuantityUnit.Package));
-        Assert.Null(text.ToMinimum);
+        Assert.Equal((null, null), (text.ToMinimum, text.ContentUnit));
 
         var list = await p.GetAsync<ShoppingList>(List);
         Assert.Equal(["Arroz", "Pilhas"], list.Items.Select(i => i.Name));
         Assert.Equal((1500m, QuantityUnit.G, new ToMinimum(2, null, null), "tipo 1", ShoppingItemStatus.Open),
             (list.Items[0].RequestedQuantity, list.Items[0].RequestedUnit, list.Items[0].ToMinimum, list.Items[0].Note, list.Items[0].Status));
+        Assert.Equal(ContentUnit.G, list.Items[0].ContentUnit);
         Assert.Equal(suggested.Id, Assert.Single(list.Suggestions).Id);
 
         Assert.Equal(list.Items[0].Id, (await p.ConflictAsync(PantryErrorCodes.AlreadyOnList, HttpMethod.Post, List,

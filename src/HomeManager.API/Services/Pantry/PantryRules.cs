@@ -109,14 +109,13 @@ internal static class PantryRules
     }
 
     /// <summary>Content of one package in the product's unit; null when unknown.</summary>
-    public static decimal? PackageContent(PackageDetails package, ContentUnit productUnit)
+    public static decimal? PackageContent(decimal? content, QuantityUnit? unit, ContentUnit productUnit)
     {
-        if (package.PackageContentUnit == QuantityUnit.Package)
+        if (unit == QuantityUnit.Package)
             throw PantryException.Validation("packageContentUnit cannot be 'package'");
-        if (package.PackageContent is not { } content)
+        if (content is null)
             return productUnit == ContentUnit.Un ? 1 : null;
-        return ToContent(
-            Quantity(content, "packageContent"), package.PackageContentUnit ?? productUnit.AsQuantityUnit(), productUnit);
+        return ToContent(Quantity(content.Value, "packageContent"), unit ?? productUnit.AsQuantityUnit(), productUnit);
     }
 
     // ── Expiry and minimum ────────────────────────────────────────────

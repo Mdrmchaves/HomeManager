@@ -133,5 +133,5 @@ public class PantryShoppingService
     private static ShoppingItemResponse ToResponse(ShoppingListItem item, ToMinimum? toMinimum) => new(
         item.Id, item.ProductId, item.Product?.Name ?? item.Text!,
         item.RequestedQuantity is { } quantity ? PantryRules.Shown(quantity) : null, item.RequestedUnit,
-        toMinimum, item.Note, item.Status, item.Source, item.CreatedAt);
+        toMinimum, item.Product?.ContentUnit, item.Note, item.Status, item.Source, item.CreatedAt);
 }

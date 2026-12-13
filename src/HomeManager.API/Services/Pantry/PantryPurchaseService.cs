@@ -139,7 +139,7 @@ public class PantryPurchaseService
     /// <summary>Without a product the unit comes from the request: kg and l are recorded as g and ml.</summary>
     private static decimal? ContentWithoutProduct(PackageDetails package) => package.PackageContent is null
         ? null
-        : PantryRules.PackageContent(package, package.PackageContentUnit switch
+        : PantryRules.PackageContent(package.PackageContent, package.PackageContentUnit, package.PackageContentUnit switch
         {
             QuantityUnit.G or QuantityUnit.Kg => ContentUnit.G,
             QuantityUnit.Ml or QuantityUnit.L => ContentUnit.Ml,

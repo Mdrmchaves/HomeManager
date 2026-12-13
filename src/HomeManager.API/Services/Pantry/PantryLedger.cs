@@ -63,7 +63,7 @@ public class PantryLedger
             ProductId = product.Id,
             PurchaseId = purchaseId,
             PackageType = PantryRules.OptionalText(package.PackageType, "packageType", 50),
-            PackageContent = PantryRules.PackageContent(package, product.ContentUnit),
+            PackageContent = PantryRules.PackageContent(package.PackageContent, package.PackageContentUnit, product.ContentUnit),
             Brand = PantryRules.OptionalText(package.Brand, "brand", 100),
             Barcode = PantryRules.OptionalText(package.Barcode, "barcode", 50),
             ExpiresOn = package.ExpiresOn,

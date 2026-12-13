@@ -184,7 +184,7 @@ O MCP não tem regras de negócio: traduz intenção em chamada e resposta em te
 | `shopping_list_add` | `POST /shopping-list` | Pôr na lista |
 | `shopping_list_remove` | `DELETE /shopping-list/{id}` | Tirar da lista |
 
-- As ferramentas recebem categoria e local **por nome** e resolvem com `/lookups`. Nome desconhecido devolve erro com a lista dos válidos.
+- As ferramentas recebem categoria e local **por nome** e resolvem com `/lookups`. Nome desconhecido devolve erro com a lista dos válidos, exceto em `pantry_register_purchase` e `pantry_add_stock`: ali o registro é gravado sem esse detalhe, e o resultado avisa.
 - As de escrita avisam na descrição que o agente deve confirmar com a pessoa antes de chamar.
 - O MCP gera uma `Idempotency-Key` por chamada de ferramenta e a reutiliza nas próprias retentativas.
 - Em `possible_duplicate` e `expired_on_entry`, o MCP não repete com `force` sozinho: devolve o aviso, e o agente pergunta.

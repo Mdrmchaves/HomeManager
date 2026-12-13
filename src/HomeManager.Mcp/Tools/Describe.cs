@@ -22,7 +22,7 @@ internal static class Describe
         "Instead of productId, only when pantry_find_products found no match: generic name to create, without brand or size, e.g. \"Maionese\".";
     public const string NewProductUnit =
         "Required with newProductName and fixed forever: g for weight, ml for liquids, un for things counted (eggs, sponges).";
-    public const string NewProductCategory = "Category name for the new product, e.g. \"Laticínios\".";
+    public const string NewProductCategory = "Category name for the new product. Only if the person said it; never guess one.";
 
     public const string PackageQuantity = "Number of packages: 2 for \"2 sachês de 800 g\".";
     public const string PackageType = "In Portuguese, e.g. \"sachê\", \"pote\".";
@@ -31,5 +31,5 @@ internal static class Describe
     public const string Brand = "E.g. \"Hellmann's\".";
     public const string Barcode = "Digits only.";
     public const string ExpiresOn = "Omit if the person did not say it; never guess.";
-    public const string Location = "Storage place name, e.g. \"Geladeira\". Default: the product's usual place.";
+    public const string Location = "Storage place name. Only if the person said it; never guess one. Default: the product's usual place.";
 }

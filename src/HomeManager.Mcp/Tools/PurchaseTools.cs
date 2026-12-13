@@ -62,7 +62,7 @@ internal sealed class PurchaseTools(PantryApiClient api)
         {
             requestLines.Add(new PurchaseLineRequest(
                 new PackageDetails(line.Quantity, line.PackageType, line.PackageContent, line.PackageContentUnit, line.Brand, line.Barcode,
-                    line.ExpiresOn, await lookups.LocationIdAsync(line.Location)),
+                    line.ExpiresOn, await lookups.LocationIdOrIgnoreAsync(line.Location)),
                 line.ProductId,
                 await RequestMapping.NewProductAsync(lookups, line.NewProductName, line.NewProductUnit, line.NewProductCategory),
                 line.Description,
@@ -73,11 +73,11 @@ internal sealed class PurchaseTools(PantryApiClient api)
         var request = new RegisterPurchaseRequest(purchasedOn, requestLines, storeName, totalAmount, currency, receiptKey, closeShoppingItemIds, force);
         var purchase = await api.WriteAsync<PurchaseDetail>(HttpMethod.Post, "purchases", request, ct);
 
-        var text = $"Compra registrada.\n{PtText.Purchase(purchase)}";
-        var incomplete = purchase.Lines.Where(line => line.MissingFields.Count > 0).ToList();
+        var text = $"Compra registrada.\n{PtText.Purchase(purchase)}{lookups.IgnoredNote()}";
+        var incomplete = purchase.Lines.Select(PtText.MissingDetails).OfType<string>().ToList();
         return incomplete.Count == 0
             ? text
-            : $"{text}\n\n{PtText.List("Faltam detalhes. Pergunte todos à pessoa numa só mensagem, não um por um:", incomplete.Select(PtText.MissingFields))}\n" +
+            : $"{text}\n\n{PtText.List("Faltam detalhes. Pergunte todos à pessoa numa só mensagem, não um por um:", incomplete)}\n" +
               "Com a resposta, complete cada lote com pantry_correct_lot. Se a pessoa não souber, deixe como está.";
     }
 }

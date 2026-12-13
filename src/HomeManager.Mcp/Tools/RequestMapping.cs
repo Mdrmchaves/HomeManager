@@ -21,7 +21,7 @@ internal static class RequestMapping
         if (unit is null)
             throw new McpException($"Falta newProductUnit (g, ml ou un) para criar {PtText.Quote(name)}. Nada foi gravado. Na dúvida, pergunte à pessoa como o produto é medido.");
 
-        return new CreateProductRequest(name, unit.Value, CategoryId: await lookups.CategoryIdAsync(category));
+        return new CreateProductRequest(name, unit.Value, CategoryId: await lookups.CategoryIdOrIgnoreAsync(category));
     }
 
     /// <summary>

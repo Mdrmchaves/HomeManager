@@ -13,7 +13,7 @@ internal sealed class StockTools(PantryApiClient api)
     [McpServerTool(Name = "pantry_add_stock", Title = "Adicionar ao estoque", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description($"""
         Add stock that was NOT bought: first inventory, a gift, something homemade ("ganhei 2 potes de mel", "já tinha 3 pacotes de arroz").
-        Not for purchases ("comprei...", a receipt, a price or a store): that is pantry_register_purchase. Not for a wrong count: that is pantry_correct_lot.
+        Not for purchases ("comprei...", a receipt, a price, a store or the day it was bought): that is pantry_register_purchase. Not for a wrong count: that is pantry_correct_lot.
         {Describe.ConfirmFirst}
         Before: pantry_find_products. Pass productId or newProductName, never both. One call per lot: different sizes or expiry dates are different lots.
         """)]
@@ -36,13 +36,13 @@ internal sealed class StockTools(PantryApiClient api)
     {
         var lookups = new Lookups(api, ct);
         var request = new AddStockRequest(
-            new PackageDetails(quantity, packageType, packageContent, packageContentUnit, brand, barcode, expiresOn, await lookups.LocationIdAsync(location)),
+            new PackageDetails(quantity, packageType, packageContent, packageContentUnit, brand, barcode, expiresOn, await lookups.LocationIdOrIgnoreAsync(location)),
             productId,
             await RequestMapping.NewProductAsync(lookups, newProductName, newProductUnit, newProductCategory),
             reason,
             force);
 
-        return Render("Entrada registrada", await api.WriteAsync<StockOperationResponse>(HttpMethod.Post, "stock/add", request, ct));
+        return Render("Entrada registrada", await api.WriteAsync<StockOperationResponse>(HttpMethod.Post, "stock/add", request, ct)) + lookups.IgnoredNote();
     }
 
     [McpServerTool(Name = "pantry_consume", Title = "Registrar consumo", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]

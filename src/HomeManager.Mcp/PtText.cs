@@ -137,14 +137,17 @@ internal static partial class PtText
         return string.Join(" | ", parts);
     }
 
-    public static string MissingFields(PurchaseLineResponse line) =>
-        $"{Quote(line.Name)}: {string.Join(", ", line.MissingFields.Select(field => field switch
+    /// <summary>What to ask about a bought item, or null. The storage place is left out: it is recorded when said, never asked for.</summary>
+    public static string? MissingDetails(PurchaseLineResponse line)
+    {
+        var details = line.MissingFields.Where(field => field != "locationId").Select(field => field switch
         {
             "expiresOn" => "validade",
             "packageContent" => "conteúdo da embalagem",
-            "locationId" => "local onde foi guardado",
             _ => field,
-        }))}";
+        }).ToList();
+        return details.Count == 0 ? null : $"{Quote(line.Name)}: {string.Join(", ", details)}";
+    }
 
     private static string Money(decimal amount, string currency) => $"{currency} {amount.ToString("0.00", s_numbers)}";
 }

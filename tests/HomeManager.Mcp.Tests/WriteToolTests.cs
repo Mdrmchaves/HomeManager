@@ -40,7 +40,8 @@ public class WriteToolTests
         // One lookup serves every name of the call.
         Assert.Equal(2, api.Requests.Count);
         Assert.Contains($"operationId {OperationId}", text);
-        Assert.Contains("numa só mensagem, não um por um:\n- \"Sorvete\": validade, local onde foi guardado", text);
+        Assert.Contains("numa só mensagem, não um por um:\n- \"Sorvete\": validade\n", text);
+        Assert.DoesNotContain("local", text);
     }
 
     [Fact]
@@ -60,6 +61,44 @@ public class WriteToolTests
             """{"package":{"quantity":2,"packageType":"pote","packageContent":800,"brand":"Oderich"},"newProduct":{"name":"Maionese","contentUnit":"g"},"reason":"presente","force":true}""",
             api.Request.Body);
         Assert.Contains($"Entrada registrada. operationId {OperationId}", text);
+    }
+
+    [Fact]
+    public async Task Unknown_places_and_categories_do_not_stop_new_stock()
+    {
+        var api = new FakeApi()
+            .Returns("GET /lookups", new PantryLookups([], [new(FridgeId, "Geladeira")]))
+            .Returns("POST /stock/add", s_stockResult)
+            .Returns("POST /purchases", Purchase);
+        await using var mcp = await McpHarness.StartAsync(api);
+        var item = new { quantity = 1, newProductName = "Sorvete", newProductUnit = "ml", newProductCategory = "Sobremesas", location = "Freezer" };
+
+        var stock = await mcp.CallAsync("pantry_add_stock", item);
+        var purchase = await mcp.CallAsync("pantry_register_purchase", new { purchasedOn = "2026-12-10", lines = new[] { item, item } });
+
+        foreach (var (isError, text) in new[] { stock, purchase })
+        {
+            Assert.False(isError, text);
+            Assert.Contains("Não registre de novo", text);
+            Assert.Single(text.Split('\n'), "- Categoria \"Sobremesas\". Opções válidas: nada cadastrado");
+            Assert.Single(text.Split('\n'), "- Local \"Freezer\". Opções válidas: \"Geladeira\"");
+        }
+        var writes = api.Requests.Where(request => request.Body is not null).ToList();
+        Assert.Equal(2, writes.Count);
+        Assert.All(writes, write => Assert.DoesNotContain("Id\"", write.Body));
+    }
+
+    [Fact]
+    public async Task Unknown_place_still_refuses_a_lot_correction()
+    {
+        var api = new FakeApi().Returns("GET /lookups", Lookups);
+        await using var mcp = await McpHarness.StartAsync(api);
+
+        var (isError, text) = await mcp.CallAsync("pantry_correct_lot", new { lotId = LotId, location = "Freezer" });
+
+        Assert.True(isError);
+        Assert.Contains("Nada foi gravado", text);
+        Assert.Single(api.Requests);
     }
 
     [Theory]

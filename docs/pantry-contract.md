@@ -91,15 +91,20 @@ Todos em `/api/pantry`. Sucesso devolve `PantryResponse<T>`; a coluna Resposta m
 - `packageContentUnit` omitido significa a unidade do produto; `package` não é aceito nesse campo.
 - Conteúdo da embalagem é opcional. Se faltar num produto em `un`, vale 1. Nos outros fica desconhecido: o lote conta em embalagens, mas não entra em `totalContent`.
 - Quantidades são maiores que zero e têm até 3 casas decimais. Só a correção de um lote aceita zero.
+- As respostas arredondam a 3 casas. Retirar a quantidade mostrada esvazia o lote.
+- `contentUnit` e `unit` são obrigatórios: se faltarem, 400.
 
 ### Entrada
-- Nomes de produto são únicos no household, ignorando maiúsculas e espaços nas pontas. Repetir dá 409 `product_exists` com o `existingId`. Um produto excluído também ocupa o nome: restaurar em vez de recriar.
-- `newProduct` cria produto e lote na mesma transação.
+- Nomes de produto são únicos no household, ignorando maiúsculas e espaços nas pontas. Repetir dá 409 `product_exists` com o `existingId`. Um produto excluído também ocupa o nome: restaurar em vez de recriar; a mensagem do erro diz que ele está excluído.
+- Um produto excluído dá 404 em tudo, menos em `/restore`. Excluir também tira da lista os seus itens abertos.
+- `newProduct` cria produto e lote na mesma transação. Repetir o mesmo `newProduct` noutra linha da compra reaproveita o produto; com outra `contentUnit`, 400.
 - Entrada já vencida (`expiresOn` anterior a hoje) dá 409 `expired_on_entry`, a não ser com `force: true`.
 - Linhas da compra sem `productId` nem `newProduct` ficam só no histórico, e `description` é obrigatória.
 - `description` guarda o texto original da nota. A busca de produtos também procura nele.
+- `enteredOn` é a data da compra ou, em `/stock/add`, hoje.
 - Sem `locationId`, vale o local padrão do produto. Sem `currency`, a moeda padrão do household.
 - Uma compra fecha os itens da lista dos produtos comprados e os de `closeShoppingItemIds`.
+- Linhas que não geram lote só podem ter `unitPrice` em `missingFields`. Com `totalPrice`, `unitPrice` não conta como em falta.
 
 ### Saída
 - Por produto, sai primeiro o lote com validade mais próxima. Lotes sem validade vêm depois, por ordem de entrada. Para escolher, usar `lotId`.
@@ -109,14 +114,19 @@ Todos em `/api/pantry`. Sucesso devolve `PantryResponse<T>`; a coluna Resposta m
 
 ### Desfazer
 - Desfazer cria movimentações contrárias; nada é apagado.
-- Desfazer uma compra também a marca como `voided`, libera a `receiptKey` e reabre os itens da lista que ela fechou. Só é possível se os lotes dela não tiverem outras movimentações em vigor.
-- Se o resultado deixar um lote negativo, 409 `not_revertible`. Desfazer duas vezes dá 409 `already_reverted`. Uma operação de desfazer não pode ser desfeita.
+- Desfazer uma compra também a marca como `voided`, libera a `receiptKey` e reabre os itens da lista que ela fechou, exceto se o produto já tiver outro item aberto. Só é possível se os lotes dela não tiverem outras movimentações em vigor.
+- Se o resultado deixar um lote negativo ou devolver estoque a um produto excluído, 409 `not_revertible`. Desfazer duas vezes dá 409 `already_reverted`. Uma operação de desfazer não pode ser desfeita.
 - Numa correção de lote, só a quantidade é desfeita. Validade, local, marca e embalagem não têm histórico.
 
 ### Mínimo e quantidade a comprar
 - `low` é estar abaixo do mínimo, mas acima de zero. `out` é zero, com ou sem mínimo.
 - Mínimo em `package`: comprar `ceil(mínimo - embalagens)`.
 - Mínimo em conteúdo: falta `mínimo - totalContent`, dividida pelo tamanho da última embalagem que entrou e arredondada para cima. Sem tamanho conhecido, só a falta.
+
+### Filtros e lista
+- Ids de outro household nos filtros dos GET dão 404.
+- `locationId` em `/products` procura lotes ativos nesse local; sem estoque, vale o local padrão do produto.
+- Pôr na lista um produto que já tem item aberto, ou o mesmo texto ignorando maiúsculas, dá 409 `already_on_list`.
 - Sugestões da lista são produtos **com mínimo** abaixo dele e que não estejam já na lista.
 
 ### Datas
@@ -130,7 +140,7 @@ Todos em `/api/pantry`. Sucesso devolve `PantryResponse<T>`; a coluna Resposta m
    - Mesma chave e mesmo pedido: devolve a resposta original, com `Idempotency-Replayed: true`.
    - Mesma chave e pedido diferente: 409 `idempotency_key_reused`.
    - Só sucessos são guardados; depois de um erro, a mesma chave pode ser reenviada.
-2. **Repetição suspeita.** Um pedido idêntico a outro bem-sucedido nos últimos 2 minutos, com outra chave, dá 409 `possible_duplicate` em `/stock/add`, `/stock/consume`, `/stock/discard` e `/purchases`. Com `force: true` passa.
+2. **Repetição suspeita.** Um pedido idêntico a outro bem-sucedido nos últimos 2 minutos, com outra chave, dá 409 `possible_duplicate` em `/stock/add`, `/stock/consume`, `/stock/discard` e `/purchases`. Com `force: true` passa. Pedidos sem `Idempotency-Key` também contam, e o campo `force` é ignorado na comparação.
 3. **`receiptKey`** é única entre as compras em vigor do household. Repetir dá 409 `receipt_already_imported`, e `force` não contorna.
 
 ## Erros

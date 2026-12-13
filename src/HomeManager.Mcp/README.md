@@ -22,7 +22,7 @@ O servidor é fino de propósito: traduz intenção em chamada e resposta em tex
 | `shopping_list_add` | Pôr um item na lista | só acrescenta |
 | `pantry_consume` | Usou ou acabou | altera |
 | `pantry_discard` | Estragou ou venceu | altera |
-| `pantry_correct_lot` | Corrigir quantidade, validade ou local de um lote | altera, idempotente |
+| `pantry_correct_lot` | Corrigir ou completar um lote: quantidade, tamanho da embalagem, validade, local | altera, idempotente |
 | `pantry_update_product` | Definir o mínimo, renomear, mudar categoria ou local padrão | altera, idempotente |
 | `pantry_undo` | Desfazer uma operação inteira | altera, idempotente |
 | `shopping_list_remove` | Tirar um item da lista | altera, idempotente |
@@ -40,13 +40,15 @@ Resultados para "leite":
 
 | Decisão | Porquê | Custo |
 |---|---|---|
-| **Ferramentas por intenção**, não uma por endpoint | O agente escolhe pela frase da pessoa. "Acabou" e "estragou" são ferramentas diferentes, embora o pedido HTTP seja igual. | Mais ferramentas: as definições somam cerca de 25 KB, que o agente carrega no contexto. |
+| **Ferramentas por intenção**, não uma por endpoint | O agente escolhe pela frase da pessoa. "Acabou" e "estragou" são ferramentas diferentes, embora o pedido HTTP seja igual. | Mais ferramentas: as definições somam cerca de 21 KB, que o agente carrega no contexto de cada conversa. |
 | **Descrições em inglês, com frases em português** | Cada uma diz quando usar, quando não usar, o que fazer antes e depois. Os exemplos são o que as pessoas escrevem. | Textos longos, que precisam acompanhar as mudanças do contrato. |
 | **Categoria e local por nome** | O agente conhece "Geladeira", não um UUID. Nome errado devolve a lista dos válidos, e ele se corrige sozinho. | Um pedido a mais (`/lookups`) quando há nomes. |
+| **Opcionais com um só tipo no schema** | O SDK anuncia `["string","null"]`, que alguns provedores de modelo recusam. O `ToolFactory` publica só `"string"`, fora de `required`. Um `null` explícito continua aceito. | As ferramentas são criadas por código próprio, em vez do `WithTools<T>` do SDK. |
 | **Parâmetros planos** | Modelos erram mais com objetos aninhados. A exceção é a lista de itens de uma compra, que vai inteira numa chamada para ser gravada e desfeita de uma vez. | Validação do tipo "um ou outro" fica para a API e para a descrição. |
-| **`clear: ["minimum"]` para apagar um campo** | Muitos clientes preenchem com `null` o que não usam. Se `null` apagasse, uma correção de marca poderia apagar a validade. | Um parâmetro a mais em duas ferramentas. |
+| **`clear: ["minimum"]` para apagar um campo** | Muitos clientes preenchem com `null` o que não usam. Se `null` apagasse, uma correção de marca poderia apagar a validade. Aqui, `null` significa "não informado". | Um parâmetro a mais em duas ferramentas. |
 | **Texto curto em português**, em vez de JSON | Custa menos contexto e já diz o que importa ("VENCIDO", "ABAIXO DO MÍNIMO"). Traz os ids do próximo passo. | Não serve para um programa que queira os dados estruturados. |
 | **Erros que dizem o que fazer** | Cada código da API vira uma instrução: perguntar à pessoa, usar outra unidade, buscar de novo. | Código novo na API cai numa mensagem genérica até ganhar a sua. |
+| **Detalhes que faltam numa compra são perguntados de uma vez** | O resultado lista validade, tamanho e local em falta e pede uma só mensagem. A resposta completa os lotes com `pantry_correct_lot`. | Preço errado não se corrige: desfaz-se a compra e registra-se de novo. |
 | **`force` nunca é automático** | Em possível duplicata ou validade vencida, quem decide é a pessoa. | Uma pergunta a mais na conversa. |
 | **Uma `Idempotency-Key` por chamada**, repetida nas retentativas | Se a resposta se perder, a API devolve a original em vez de gravar de novo. | Uma nova chamada do agente tem outra chave; nesse caso vale a proteção de duplicata da API. |
 | **Textos guardados vão entre aspas, numa linha só** | Nome, nota e texto de cupom são escritos por terceiros. Assim não se passam por outra linha do resultado, e as instruções do servidor avisam que são dados. | Reduz o risco de prompt injection, não o elimina. A confirmação da pessoa antes de gravar é a outra barreira. |
@@ -142,13 +144,13 @@ npx @modelcontextprotocol/inspector --cli \
   --method tools/call --tool-name pantry_find_products --tool-arg 'queries=["leite"]'
 ```
 
-Listar as ferramentas funciona sem a API no ar; chamá-las, não. O Inspector avisa que os campos opcionais têm tipo `["string","null"]`: é JSON Schema válido, mas alguns provedores de modelo aceitam só um tipo por campo.
+Listar as ferramentas funciona sem a API no ar; chamá-las, não.
 
 ## Código e testes
 
 | Onde | O quê |
 |---|---|
-| `Tools/` | As ferramentas: descrições, parâmetros e montagem do pedido |
+| `Tools/` | As ferramentas: descrições, parâmetros e montagem do pedido. `ToolFactory` ajusta os schemas. |
 | `Api/` | Cliente HTTP, retentativas, erros e tradução de nomes em ids |
 | `PtText.cs` | Respostas em português |
 | `PantryMcpServer.cs` | Registro do servidor e instruções gerais para o agente |

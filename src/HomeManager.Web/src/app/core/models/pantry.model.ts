@@ -42,3 +42,24 @@ export interface ShoppingList {
   items: ShoppingItem[];
   suggestions: PantryProduct[];
 }
+
+export type StockExit = 'consume' | 'discard';
+
+export interface RemoveStockRequest {
+  quantity: number;
+  unit: QuantityUnit;
+  productId: string;
+  force?: boolean;
+}
+
+/** Only the fields the web reads. */
+export interface StockOperationResponse {
+  operationId: string;
+  product: PantryProduct;
+}
+
+/** Body of the pantry's 400, 404 and 409. */
+export interface PantryError {
+  code: string;
+  message: string;
+}

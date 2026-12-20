@@ -31,4 +31,21 @@ describe('PantryService', () => {
     http.expectOne({ method: 'GET', url: `${base}/shopping-list?householdId=h1` }).flush(apiResponse(list));
     expect(out).toEqual(list);
   });
+
+  it('removeStock posts to consume or discard for the household and unwraps data', () => {
+    const body = { quantity: 1, unit: 'package' as const, productId: 'p1' };
+    let out: unknown;
+    service.removeStock('h1', 'discard', body).subscribe(r => (out = r));
+    const req = http.expectOne({ method: 'POST', url: `${base}/stock/discard?householdId=h1` });
+    expect(req.request.body).toEqual(body);
+    req.flush(apiResponse({ operationId: 'o1' }));
+    expect(out).toEqual({ operationId: 'o1' });
+  });
+
+  it('undo reverts the operation', () => {
+    let done = false;
+    service.undo('h1', 'o1').subscribe(() => (done = true));
+    http.expectOne({ method: 'POST', url: `${base}/operations/o1/revert?householdId=h1` }).flush(apiResponse({}));
+    expect(done).toBe(true);
+  });
 });

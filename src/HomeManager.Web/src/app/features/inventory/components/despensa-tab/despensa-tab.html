@@ -17,6 +17,20 @@
     </p>
   }
 
+  @if (lastExit(); as last) {
+    <div role="status" class="flex items-center justify-between gap-4 text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-2xl px-5 py-3">
+      <span>{{ last.text }}</span>
+      <button
+        type="button"
+        class="font-medium underline disabled:opacity-50"
+        [disabled]="saving()"
+        (click)="undoLastExit()"
+      >Desfazer</button>
+    </div>
+  } @else if (notice(); as n) {
+    <p role="status" class="text-sm text-stone-700 bg-stone-50 border border-stone-200 rounded-2xl px-5 py-3">{{ n }}</p>
+  }
+
   @if (updatedAt()) {
     <section class="bg-white rounded-2xl shadow-sm border border-stone-200 overflow-hidden">
       <h2 class="px-5 py-4 font-semibold text-stone-800">Lista de compras ({{ shopping().items.length }})</h2>
@@ -69,6 +83,45 @@
               @if (p.level === 'out') { · <span class="text-red-700">acabou</span> }
               @if (p.level === 'low') { · <span class="text-amber-700">abaixo do mínimo</span> }
             </p>
+
+            @if (exitForm()?.product?.id === p.id) {
+              <form class="mt-3 flex flex-wrap items-center gap-2" (submit)="$event.preventDefault(); saveExit()">
+                <span class="text-sm font-medium text-stone-700">{{ exitForm()!.kind === 'consume' ? 'Usar' : 'Descartar' }}</span>
+                <input
+                  type="number" step="any" min="0" aria-label="Quantidade"
+                  [value]="exitAmount()"
+                  (input)="exitAmount.set($any($event.target).valueAsNumber || null)"
+                  class="w-24 px-3 py-1.5 border border-stone-200 rounded-lg text-sm focus:outline-none focus:border-emerald-500" />
+                <select
+                  aria-label="Unidade"
+                  [value]="exitUnit()"
+                  (change)="exitUnit.set($any($event.target).value)"
+                  class="px-3 py-1.5 border border-stone-200 rounded-lg text-sm bg-white focus:outline-none focus:border-emerald-500">
+                  @for (u of exitUnits(p); track u) {
+                    <option [value]="u">{{ unitLabel(u) }}</option>
+                  }
+                </select>
+                <button
+                  type="submit"
+                  class="text-sm font-medium px-4 py-1.5 rounded-full bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"
+                  [disabled]="saving()"
+                >{{ saving() ? 'Salvando...' : 'Confirmar' }}</button>
+                <button type="button" class="text-sm text-stone-500 hover:text-stone-700" (click)="closeExit()">Cancelar</button>
+                @if (exitError(); as e) {
+                  <p role="alert" class="w-full text-sm text-red-700">
+                    {{ e.message }}
+                    @if (e.duplicate) {
+                      <button type="button" class="ml-2 font-medium underline" [disabled]="saving()" (click)="saveExit(true)">Registrar mesmo assim</button>
+                    }
+                  </p>
+                }
+              </form>
+            } @else if (p.totalPackages > 0) {
+              <div class="mt-2 flex gap-3 text-sm">
+                <button type="button" class="font-medium text-emerald-700 hover:text-emerald-800" (click)="openExit(p, 'consume')">Usar</button>
+                <button type="button" class="font-medium text-stone-500 hover:text-red-700" (click)="openExit(p, 'discard')">Descartar</button>
+              </div>
+            }
           </li>
         } @empty {
           <li class="px-5 py-3 text-sm text-stone-500">Nenhum produto ainda.</li>
